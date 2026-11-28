@@ -5,6 +5,7 @@ import {
     FaHome, FaMoneyBill, FaQrcode, FaHistory,
     FaBox, FaUsers, FaUniversity, FaChartBar,
     FaCog, FaSignOutAlt, FaBell
+    
 } from "react-icons/fa";
 import "./LayoutNegocio.css";
 
@@ -53,7 +54,7 @@ export default function LayoutNegocio() {
 
                             <li>
                                 <NavLink to="/Negocio/Productos">
-                                    <FaBox /> <span>Productos</span>
+                                    <FaBox /> <span>Inventario</span>
                                 </NavLink>
                             </li>
                             <li>
@@ -75,13 +76,13 @@ export default function LayoutNegocio() {
 
                             <li>
                                 <NavLink to="/Negocio/Cuenta">
-                                    <FaUniversity /> <span>Cuenta / Banco</span>
+                                    <FaUniversity /> <span>Planes / Facturación </span>
                                 </NavLink>
                             </li>
                             
                             <li>
                                 <NavLink to="/Negocio/Reportes">
-                                    <FaChartBar /> <span>Reportes</span>
+                                    <FaChartBar /> <span>Soporte</span>
                                 </NavLink>
                             </li>
 

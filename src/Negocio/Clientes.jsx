@@ -206,11 +206,54 @@ export default function Clientes() {
 }
 
 // --- SISTEMA DE DISEÑO UNIFICADO ---
-const containerStyle = { padding: "40px", background: "#f8fafc", minHeight: "100vh", fontFamily: "'Inter', sans-serif" };
-const headerStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "30px" };
-const titleStyle = { margin: 0, color: "#0f172a", fontSize: "24px", fontWeight: "700" };
-const subtitleStyle = { margin: "4px 0 0 0", color: "#64748b", fontSize: "14px" };
-const btnPlusStyle = { background: "#0f172a", color: "white", padding: "10px 20px", borderRadius: "10px", border: "none", cursor: "pointer", fontWeight: "600", fontSize: "14px", display: "flex", alignItems: "center", gap: "8px" };
+
+const containerStyle = {
+  padding: "28px",
+  background: "#f4f7fb",
+  minHeight: "100vh",
+  width: "100%",
+  boxSizing: "border-box",
+  fontFamily: "Arial, Helvetica, sans-serif"
+};
+
+const headerStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: "16px",
+  marginBottom: "22px",
+  flexWrap: "wrap"
+};
+
+const titleStyle = {
+  margin: 0,
+  color: "#0e2a5a",
+  fontSize: "26px",
+  fontWeight: "800",
+  lineHeight: "1.2",
+  letterSpacing: "-0.4px"
+};
+
+const subtitleStyle = {
+  margin: "5px 0 0",
+  color: "#7184a3",
+  fontSize: "12px",
+  fontWeight: "400"
+};
+
+const btnPlusStyle = {
+  background: "#0e2a5a",
+  color: "#ffffff",
+  padding: "10px 16px",
+  borderRadius: "9px",
+  border: "none",
+  cursor: "pointer",
+  fontWeight: "600",
+  fontSize: "12px",
+  display: "flex",
+  alignItems: "center",
+  gap: "8px"
+};
 
 const tableCardStyle = { background: "white", borderRadius: "16px", border: "1px solid #e2e8f0", overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.02)" };
 const tableStyle = { width: "100%", borderCollapse: "collapse" };

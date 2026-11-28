@@ -24,8 +24,10 @@
    HEADER (EL CUADRO)
 ========================= */
 .admin-main {
-  flex: 1;
-  padding: 20px;
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  padding: 20px 28px;
   overflow-x: hidden;
 }
 
@@ -37,8 +39,10 @@
   align-items: center;
   border-radius: 16px;
   box-shadow: 0 4px 20px rgba(0,0,0,0.04);
-  margin: 10px 20px 30px 20px;
-  max-width: 1400px;
+  margin: 10px 0 30px;
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
   transition: all 0.3s ease;
 }
 
@@ -124,6 +128,7 @@
 ========================= */
 .admin-sidebar {
   width: 260px;
+  flex: 0 0 260px;
   background: var(--sidebar-bg);
   color: white;
   display: flex;
@@ -367,8 +372,11 @@ box-shadow: none; /* opcional si no quieres sombra */
    MAIN & HEADER
 ========================= */
 .admin-main {
-  flex: 1;
-  padding: 20px 40px;
+  flex: 1 1 0;
+  min-width: 0;
+  width: 100%;
+  padding: 20px 28px;
+  box-sizing: border-box;
 }
 
 .main-header {
@@ -1861,3 +1869,13 @@ box-shadow: none; /* opcional si no quieres sombra */
 .edit-card-clickable:hover {
     border-color: #3b82f6;
 }
+/* Ajuste responsive del layout, sin afectar módulos internos */
+@media (max-width: 1024px) {
+  .admin-sidebar { flex: 0 0 80px; }
+  .admin-main { padding: 16px 20px; }
+  .negocio-header { width: 100%; margin: 0 0 22px; }
+}
+@media (max-width: 768px) {
+  .admin-main { padding: 12px; }
+}
+

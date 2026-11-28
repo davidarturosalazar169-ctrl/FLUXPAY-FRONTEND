@@ -1,332 +1,538 @@
-import React, { useState, useEffect } from "react";
-import { 
-  FaChartLine, FaCookie, FaCandyCane, FaWineBottle, 
-  FaAppleAlt, FaFileDownload, FaWallet, FaQrcode, FaCreditCard, FaExchangeAlt 
-} from "react-icons/fa";
-import * as XLSX from "xlsx";
+import { useNavigate } from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-
+import * as XLSX from "xlsx";
+import {
+  FaChartLine, FaShoppingBag, FaBoxes, FaReceipt, FaFileDownload,
+  FaWallet, FaQrcode, FaCreditCard, FaExchangeAlt, FaExclamationCircle
+} from "react-icons/fa";
+// Dashboard de NEGOCIO: utiliza los endpoints protegidos existentes de Laravel.
+const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const money = n => Number(n || 0).toLocaleString("es-MX", { style: "currency", currency: "MXN" });
+const number = n => Number(n || 0).toLocaleString("es-MX");
+const toNumber = n => Number(n || 0);
+const emptySummary = { total: 0, efectivo: 0, qr: 0, tarjeta: 0, transferencia: 0 };
+function filtrosMes(mes) {
+  if (mes === "todos") return {};
+  const [year, month] = mes.split("-").map(Number);
+  if (!year || !month || month < 1 || month > 12) return {};
+  const ultimo = new Date(year, month, 0).getDate();
+  return { desde: `${mes}-01`, hasta: `${mes}-${String(ultimo).padStart(2, "0")}` };
+}
+const months = [
+  ["todos", "Todos los meses"],
+  ["2025-12", "Diciembre 2025"],
+  ...Array.from({ length: 12 }, (_, i) => [
+    `2026-${String(i + 1).padStart(2, "0")}`,
+    new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" })
+      .format(new Date(Date.UTC(2026, i, 1))).replace(/^./, x => x.toUpperCase())
+  ])
+];
+const methods = [
+  { key: "efectivo", label: "Efectivo", color: "#3b82f6", icon: FaWallet },
+  { key: "qr", label: "Código QR", color: "#64748b", icon: FaQrcode },
+  { key: "tarjeta", label: "Tarjeta", color: "#10b981", icon: FaCreditCard },
+  { key: "transferencia", label: "Transferencia", color: "#f59e0b", icon: FaExchangeAlt }
+];
+function LineChart({ rows }) {
+  const data = useMemo(() => [...rows]
+    .filter(d => d.fecha && Number.isFinite(Number(d.total)))
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha))), [rows]);
+  if (!data.length) return <div className="ip-empty">No hay movimientos registrados en este periodo.</div>;
+  const W = 900, H = 205, L = 64, R = 18, T = 16, B = 35;
+  const max = Math.max(1, ...data.map(d => toNumber(d.total)));
+  const ceil = max * 1.1;
+  const x = i => L + (data.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (data.length - 1));
+  const y = v => H - B - (v / ceil) * (H - B - T);
+  const points = data.map((d, i) => ({ x: x(i), y: y(toNumber(d.total)), d }));
+  const path = points.map((p, i) => `${i ? "L" : "M"} ${p.x} ${p.y}`).join(" ");
+  const fmt = v => v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : Math.round(v).toString();
+  return <div className="ip-chart">
+    <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img"
+      aria-label="Gráfica de ingresos diarios según el periodo seleccionado">
+      {[0, 1, 2, 3, 4].map(i => {
+        const value = ceil * i / 4, yy = y(value);
+        return <g key={i}>
+          <line x1={L} x2={W - R} y1={yy} y2={yy} stroke="#e7edf5" strokeDasharray="4 6" />
+          <text x={L - 12} y={yy + 4} fontSize="11" textAnchor="end" fill="#94a3b8">{fmt(value)}</text>
+        </g>;
+      })}
+      {data.length > 1 && <path d={`${path} L ${points[points.length - 1].x} ${H - B} L ${points[0].x} ${H - B} Z`}
+        fill="#3b82f6" opacity=".06" />}
+      {data.length > 1 && <path d={path} fill="none" stroke="#3b82f6" strokeWidth="3"
+        strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
+      {points.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r="4" fill="#3b82f6">
+        <title>{`${p.d.fecha}: ${money(p.d.total)}`}</title>
+      </circle>)}
+      <text x={L} y={H - 6} fontSize="11" fill="#94a3b8">{data[0].fecha}</text>
+      {data.length > 1 && <text x={W - R} y={H - 6} fontSize="11" textAnchor="end" fill="#94a3b8">
+        {data[data.length - 1].fecha}
+      </text>}
+    </svg>
+    {data.length === 1 && <div className="ip-one-point">Un solo día con ventas registradas: {money(data[0].total)}</div>}
+  </div>;
+}
+function Donut({ summary }) {
+  const values = methods.map(m => ({ ...m, amount: toNumber(summary[m.key]) }));
+  const total = values.reduce((sum, m) => sum + m.amount, 0);
+  let offset = 0;
+  return <div className="ip-pay-layout">
+    <div className="ip-donut">
+      <svg viewBox="0 0 120 120" role="img" aria-label="Distribución de ingresos por método de pago">
+        <circle cx="60" cy="60" r="43" stroke="#edf2f7" strokeWidth="16" fill="none" />
+        {total > 0 && values.map(m => {
+          const length = m.amount / total * (2 * Math.PI * 43);
+          const part = <circle key={m.key} cx="60" cy="60" r="43" fill="none"
+            stroke={m.color} strokeWidth="16" strokeDasharray={`${length} ${2 * Math.PI * 43 - length}`}
+            strokeDashoffset={-offset} transform="rotate(-90 60 60)">
+            <title>{`${m.label}: ${money(m.amount)}`}</title>
+          </circle>;
+          offset += length;
+          return part;
+        })}
+        <text x="60" y="56" textAnchor="middle" fontSize="9" fill="#64748b">Total</text>
+        <text x="60" y="70" textAnchor="middle" fontSize="11" fontWeight="700" fill="#0f172a">
+          {total >= 1000 ? `$${(total / 1000).toFixed(1)}k` : `$${Math.round(total)}`}
+        </text>
+      </svg>
+    </div>
+    <div className="ip-method-list">
+      {values.map(m => <div key={m.key} className="ip-method">
+        <span className="ip-method-name"><i style={{ background: m.color }} />{m.label}</span>
+        <span className="ip-method-right"><strong>{total ? (m.amount / total * 100).toFixed(1) : "0.0"}%</strong>
+          <small>{money(m.amount)}</small></span>
+      </div>)}
+    </div>
+  </div>;
+}
 export default function DashboardNegocio() {
-  const [mesSeleccionado, setMesSeleccionado] = useState("Todos");
-  const [activeIndex, setActiveIndex] = useState(null);
-  const API_URL = import.meta.env.VITE_API_URL;
-  // ESTADOS DEL BACKEND
+  const navigate = useNavigate();
+  const [mes, setMes] = useState("todos");
+  const [orden, setOrden] = useState("unidades");
+  const [metodoSeleccionado, setMetodoSeleccionado] = useState("todos");
+  const [estadisticas, setEstadisticas] = useState(null);
+  const [resumen, setResumen] = useState(emptySummary);
+  const [top, setTop] = useState([]);
+  const [diarias, setDiarias] = useState([]);
   const [productos, setProductos] = useState([]);
-  const [ingresos, setIngresos] = useState([]);
-  const [resumen, setResumen] = useState({ 
-    total: 0, 
-    efectivo: 0, 
-    qr: 0, 
-    tarjeta: 0, 
-    transferencia: 0 
-  });
-
-  // 🔌 CONEXIÓN A LARAVEL
+  const [loading, setLoading] = useState(true);
+  const [topLoading, setTopLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [topError, setTopError] = useState("");
+  const [exportError, setExportError] = useState("");
+  const [ultimasTransacciones, setUltimasTransacciones] = useState([]);
+  const [alertasInventario, setAlertasInventario] = useState({ total_alertas: 0, agotados: 0, stock_bajo: 0, productos: [] });
+  const [extraLoading, setExtraLoading] = useState(true);
+  const [extraError, setExtraError] = useState("");
   useEffect(() => {
     const token = localStorage.getItem("token");
-    if (!token) return;
-
-    const config = { 
-      headers: { 
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/json'
-      } 
+    if (!token) { setError("Inicia sesión para consultar tu negocio."); setLoading(false); return; }
+    const controller = new AbortController();
+    const config = {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      params: filtrosMes(mes),
+      signal: controller.signal
     };
-
-    axios.get(`${API_URL}/tienda/dashboard/productos`, config)
-      .then(res => setProductos(Array.isArray(res.data) ? res.data : []))
-      .catch(err => console.error("Error productos:", err));
-
-    axios.get(`${API_URL}/tienda/dashboard/ingresos`, config)
-      .then(res => setIngresos(Array.isArray(res.data) ? res.data : []))
-      .catch(err => console.error("Error ingresos:", err));
-
-    axios.get(`${API_URL}/tienda/dashboard/resumen`, config)
-      .then(res => setResumen(res.data))
-      .catch(err => console.error("Error resumen:", err));
-  }, []);
-
-  // PROCESAMIENTO MATEMÁTICO DE LOS INGRESOS
-  const efectivo = parseFloat(ingresos.find(i => i.metodo_pago?.toLowerCase() === "efectivo")?.total || 0);
-  const qr = parseFloat(ingresos.find(i => i.metodo_pago?.toLowerCase() === "qr")?.total || 0);
-  const tarjeta = parseFloat(ingresos.find(i => i.metodo_pago?.toLowerCase() === "tarjeta")?.total || 0);
-  const transferencia = parseFloat(ingresos.find(i => i.metodo_pago?.toLowerCase() === "transferencia")?.total || 0);
-
-  const totalGrafica = (efectivo + qr + tarjeta + transferencia) || 1;
-
-  // Datos organizados con colores premium desaturados
-  const dataMetodos = [
-    { name: "Efectivo", value: efectivo, color: "#3b82f6", icon: <FaWallet /> },
-    { name: "Código QR", value: qr, color: "#64748b", icon: <FaQrcode /> },
-    { name: "Tarjeta", value: tarjeta, color: "#10b981", icon: <FaCreditCard /> },
-    { name: "Transferencia", value: transferencia, color: "#f59e0b", icon: <FaExchangeAlt /> }
-  ];
-
-  // Función matemática para generar los arcos del Diagrama de Pasteles (SVG Path)
-  let cumulativeAngle = 0;
-  const generatePieSegments = () => {
-    return dataMetodos.map((item, index) => {
-      const percentage = item.value / totalGrafica;
-      if (percentage === 0) return null;
-
-      const angle = percentage * 360;
-      
-      // Coordenadas del arco en círculo de radio 50
-      const x1 = 70 + 50 * Math.cos((cumulativeAngle - 90) * Math.PI / 180);
-      const y1 = 70 + 50 * Math.sin((cumulativeAngle - 90) * Math.PI / 180);
-      
-      cumulativeAngle += angle;
-      
-      const x2 = 70 + 50 * Math.cos((cumulativeAngle - 90) * Math.PI / 180);
-      const y2 = 70 + 50 * Math.sin((cumulativeAngle - 90) * Math.PI / 180);
-      
-      const largeArcFlag = angle > 180 ? 1 : 0;
-      
-      // Comando de dibujo SVG
-      const pathData = `M 70 70 L ${x1} ${y1} A 50 50 0 ${largeArcFlag} 1 ${x2} ${y2} Z`;
-
-      return {
-        pathData,
-        color: item.color,
-        name: item.name,
-        percentage: (percentage * 100).toFixed(1),
-        value: item.value,
-        index
-      };
-    }).filter(Boolean);
-  };
-
-  const pieSegments = generatePieSegments();
-
-  const getIcon = (name) => {
-    const iconStyle = { fontSize: "1.2rem", marginRight: "12px" };
-    switch (name) {
-      case "Galletas": return <FaCookie style={{ ...iconStyle, color: "#475569" }} />;
-      case "Sabritas": return <FaAppleAlt style={{ ...iconStyle, color: "#1e293b" }} />;
-      case "Refrescos": return <FaWineBottle style={{ ...iconStyle, color: "#334155" }} />;
-      case "Golosinas": return <FaCandyCane style={{ ...iconStyle, color: "#64748b" }} />;
-      default: return <FaAppleAlt style={{ ...iconStyle, color: "#94a3b8" }} />;
+    setLoading(true);
+    setError("");
+    setEstadisticas(null);
+    setResumen(emptySummary);
+    setDiarias([]);
+    setProductos([]);
+    Promise.allSettled([
+      axios.get(`${API_URL}/tienda/dashboard/estadisticas`, config),
+      axios.get(`${API_URL}/tienda/dashboard/resumen`, config),
+      axios.get(`${API_URL}/tienda/dashboard/ventas-diarias`, config),
+      axios.get(`${API_URL}/tienda/dashboard/productos`, config)
+    ]).then(results => {
+      if (controller.signal.aborted) return;
+      const [stats, summary, daily, prods] = results;
+      if (stats.status === "fulfilled") setEstadisticas(stats.value.data);
+      if (summary.status === "fulfilled") setResumen(summary.value.data || emptySummary);
+      if (daily.status === "fulfilled") setDiarias(Array.isArray(daily.value.data) ? daily.value.data : []);
+      if (prods.status === "fulfilled") setProductos(Array.isArray(prods.value.data) ? prods.value.data : []);
+      const failures = results.map((r, i) => r.status === "rejected" ? ["estadísticas", "métodos de pago", "evolución diaria", "productos"][i] : null).filter(Boolean);
+      if (failures.length) setError(`No se pudo cargar: ${failures.join(", ")}. Revisa la consola y Laravel.`);
+      results.forEach(r => { if (r.status === "rejected") console.error("Dashboard API:", r.reason); });
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, [mes]);
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) { setTopLoading(false); return; }
+    const controller = new AbortController();
+    setTopLoading(true);
+    setTopError("");
+    setTop([]);
+    axios.get(`${API_URL}/tienda/dashboard/top-productos`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      params: { ...filtrosMes(mes), orden },
+      signal: controller.signal
+    }).then(r => {
+      if (!controller.signal.aborted) setTop(Array.isArray(r.data) ? r.data : []);
+    }).catch(err => {
+      if (!controller.signal.aborted) {
+        setTopError("No se pudo cargar el ranking.");
+        console.error("Top productos:", err);
+      }
+    }).finally(() => { if (!controller.signal.aborted) setTopLoading(false); });
+    return () => controller.abort();
+  }, [mes, orden]);
+  // Datos adicionales del negocio; se actualizan al cambiar el mes.
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) { setExtraLoading(false); return; }
+    const controller = new AbortController();
+    const config = {
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      params: filtrosMes(mes),
+      signal: controller.signal
+    };
+    setExtraLoading(true);
+    setExtraError("");
+    Promise.allSettled([
+      axios.get(`${API_URL}/tienda/dashboard/ultimas-transacciones`, config),
+      axios.get(`${API_URL}/tienda/dashboard/alertas-inventario`, config)
+    ]).then(([tx, inv]) => {
+      if (controller.signal.aborted) return;
+      if (tx.status === "fulfilled") {
+        const payload = tx.value.data;
+        setUltimasTransacciones(Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : []);
+      } else {
+        setUltimasTransacciones([]);
+        console.error("Últimas transacciones:", tx.reason);
+      }
+      if (inv.status === "fulfilled") {
+        const payload = inv.value.data;
+        setAlertasInventario({
+          total_alertas: Number(payload?.total_alertas ?? 0),
+          agotados: Number(payload?.agotados ?? 0),
+          stock_bajo: Number(payload?.stock_bajo ?? 0),
+          productos: Array.isArray(payload) ? payload : Array.isArray(payload?.productos) ? payload.productos : Array.isArray(payload?.data) ? payload.data : []
+        });
+      } else {
+        setAlertasInventario({ total_alertas: 0, agotados: 0, stock_bajo: 0, productos: [] });
+        console.error("Alertas de inventario:", inv.reason);
+      }
+      if (tx.status === "rejected" || inv.status === "rejected")
+        setExtraError("No se pudieron cargar algunas secciones adicionales. Comprueba sus rutas y respuestas en Laravel.");
+      setExtraLoading(false);
+    });
+    return () => controller.abort();
+  }, [mes]);
+  const exportar = () => {
+    setExportError("");
+    if (loading || topLoading || error || topError || !estadisticas) {
+      setExportError("Espera a que terminen de cargar los datos antes de exportar.");
+      return;
+    }
+    try {
+      const wb = XLSX.utils.book_new();
+      const sheet = (name, rows) => XLSX.utils.book_append_sheet(
+        wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Mensaje: "Sin registros para el periodo" }]), name
+      );
+      sheet("Indicadores", [{
+        Periodo: months.find(m => m[0] === mes)?.[1] || mes,
+        Ingresos: toNumber(estadisticas.ingresos),
+        Ventas: toNumber(estadisticas.ventas),
+        Unidades_vendidas: toNumber(estadisticas.unidades),
+        Ticket_promedio: toNumber(estadisticas.ticket_promedio)
+      }]);
+      sheet("Metodos_pago", methods.map(m => ({
+        Metodo: m.label, Ingresos: toNumber(resumen[m.key])
+      })));
+      sheet("Top_productos", top.map(p => ({
+        Producto: p.nombre,
+        Unidades_vendidas: toNumber(p.unidades_vendidas),
+        Ingresos: toNumber(p.ingresos)
+      })));
+      sheet("Ventas_diarias", diarias.map(d => ({
+        Fecha: d.fecha,
+        Metodo_pago: d.metodo_pago ?? "Sin desglose por método",
+        Ingresos: toNumber(d.total)
+      })));
+      sheet("Filtro_metodo", [{
+        Periodo: months.find(m => m[0] === mes)?.[1] || mes,
+        Metodo_seleccionado: nombreMetodo,
+        Ingresos_metodo: importeMetodo,
+        Nota: "El QR generado no es ingreso hasta que el pago esté confirmado"
+      }]);
+      // Se exporta como catálogo, NO como unidades vendidas ni stock.
+      sheet("Catalogo_productos", productos.map(p => ({
+        Producto: p.name ?? p.nombre ?? "",
+        Precio: toNumber(p.income ?? p.precio),
+        Estado_producto: p.units ?? p.status ?? ""
+      })));
+      sheet("Transacciones", ultimasTransacciones.map(t => ({
+        Fecha: t.fecha ?? t.fecha_movimiento ?? t.created_at ?? "",
+        Concepto: t.concepto ?? t.descripcion ?? t.producto ?? "",
+        Metodo: t.metodo_pago ?? t.metodo ?? "",
+        Monto: toNumber(t.monto ?? t.total ?? t.importe),
+        Estado: t.estado ?? t.status ?? ""
+      })));
+      sheet("Alertas_inventario", alertasInventario.productos.map(p => ({
+        Producto: p.nombre ?? p.name ?? "",
+        Existencias: p.stock ?? p.existencias ?? p.cantidad ?? p.unidades ?? "",
+        Estado: p.estado ?? p.status ?? ""
+      })));
+      XLSX.writeFile(wb, `ImpulsaPay_Reporte_${mes}.xlsx`);
+    } catch (e) {
+      console.error("Exportación Excel:", e);
+      setExportError("No se pudo generar el Excel. Revisa la consola.");
     }
   };
-
-  const exportToExcel = () => {
-    const worksheet1 = XLSX.utils.json_to_sheet([
-      { Concepto: "Total General", Valor: resumen.total },
-      { Concepto: "Efectivo", Valor: resumen.efectivo },
-      { Concepto: "QR", Valor: resumen.qr },
-      { Concepto: "Tarjeta", Valor: resumen.tarjeta },
-      { Concepto: "Transferencia", Valor: resumen.transferencia }
-    ]);
-    const worksheet2 = XLSX.utils.json_to_sheet(productos);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet1, "Resumen_Financiero");
-    XLSX.utils.book_append_sheet(workbook, worksheet2, "Inventario_Detalle");
-    XLSX.writeFile(workbook, `Reporte_FluxPay_${mesSeleccionado}.xlsx`);
-  };
-
-  return (
-    <section style={containerStyle}>
-      {/* HEADER */}
-      <div style={headerStyle}>
-        <div>
-          <h2 style={titleStyle}>Panel de Control</h2>
-          <p style={subtitleStyle}>Métricas e inventario de ImpulsaPay</p>
-        </div>
-        <div style={{ display: "flex", gap: "15px", alignItems: "center" }}>
-          <select 
-            value={mesSeleccionado} 
-            onChange={(e) => setMesSeleccionado(e.target.value)}
-            style={selectStyle}
-          >
-            <option value="Todos">Todos los meses</option>
-            <option value="Enero">Enero 2026</option>
-            <option value="Diciembre">Diciembre 2025</option>
-          </select>
-
-          <button onClick={exportToExcel} style={btnExportStyle}>
-            <FaFileDownload /> Exportar Reporte
-          </button>
-        </div>
-      </div>
-
-      {/* TARJETAS SUPERIORES CON SEPARACIÓN FLUIDA INTELIGENTE */}
-      <div style={metricsRowStyle}>
-        <div style={metricCardStyle}>
-          <div style={metricHeader}>
-            <span style={metricLabelStyle}>Efectivo</span>
-            <FaWallet color="#3b82f6" size={14} />
-          </div>
-          <h3 style={metricValueStyle}>${(resumen.efectivo || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</h3>
-        </div>
-        <div style={metricCardStyle}>
-          <div style={metricHeader}>
-            <span style={metricLabelStyle}>Código QR</span>
-            <FaQrcode color="#64748b" size={14} />
-          </div>
-          <h3 style={metricValueStyle}>${(resumen.qr || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</h3>
-        </div>
-        <div style={metricCardStyle}>
-          <div style={metricHeader}>
-            <span style={metricLabelStyle}>Tarjeta</span>
-            <FaCreditCard color="#10b981" size={14} />
-          </div>
-          <h3 style={{ ...metricValueStyle, color: "#065f46" }}>${(resumen.tarjeta || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</h3>
-        </div>
-        <div style={metricCardStyle}>
-          <div style={metricHeader}>
-            <span style={metricLabelStyle}>Transferencia</span>
-            <FaExchangeAlt color="#f59e0b" size={14} />
-          </div>
-          <h3 style={{ ...metricValueStyle, color: "#92400e" }}>${(resumen.transferencia || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</h3>
-        </div>
-        <div style={{ ...metricCardStyle, background: "#0f172a", borderColor: "#0f172a" }}>
-          <div style={metricHeader}>
-            <span style={{ ...metricLabelStyle, color: "#94a3b8" }}>Total General</span>
-            <FaChartLine color="#10b981" size={14} />
-          </div>
-          <h3 style={{ ...metricValueStyle, color: "#ffffff", fontSize: "21px" }}>${(resumen.total || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</h3>
-        </div>
-      </div>
-
-      <div style={mainGridStyle}>
-        {/* INVENTARIO */}
-        <div style={cardStyle}>
-          <h4 style={cardTitleStyle}>Inventario Actual</h4>
-          <table style={tableStyle}>
-            <thead>
-              <tr style={thRowStyle}>
-                <th style={thStyle}>PRODUCTO</th>
-                <th style={{ ...thStyle, textAlign: "center" }}>UNIDADES</th>
-                <th style={{ ...thStyle, textAlign: "right" }}>INGRESOS</th>
-              </tr>
-            </thead>
-            <tbody>
-              {productos.map((item, index) => (
-                <tr key={index} style={trStyle}>
-                  <td style={nameText}>
-                    {getIcon(item.name)} {item.name}
-                  </td>
-                  <td style={{ ...tdStyle, textAlign: "center", fontWeight: "700" }}>{item.units}</td>
-                  <td style={{ ...tdStyle, textAlign: "right", fontWeight: "800", color: "#0f172a" }}>
-                    ${parseFloat(item.income).toLocaleString(undefined, {minimumFractionDigits: 2})}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* 📊 DIAGRAMA DE PASTELES PROFESIONAL CON MEDIDAS */}
-        <div style={cardStyle}>
-          <h4 style={cardTitleStyle}>Diagrama de Pasteles</h4>
-          
-          <div style={pieContainerStyle}>
-            <svg width="100%" height="100%" viewBox="0 0 140 140">
-              {pieSegments.map((segment) => {
-                const isSelected = activeIndex === segment.index;
-                return (
-                  <path
-                    key={segment.index}
-                    d={segment.pathData}
-                    fill={segment.color}
-                    style={{
-                      transition: "transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s",
-                      transformOrigin: "70px 70px",
-                      transform: isSelected ? "scale(1.06)" : "scale(1)",
-                      cursor: "pointer",
-                      opacity: activeIndex !== null && !isSelected ? 0.4 : 1
-                    }}
-                    onMouseEnter={() => setActiveIndex(segment.index)}
-                    onMouseLeave={() => setActiveIndex(null)}
-                  />
-                );
-              })}
-            </svg>
-            
-            {/* Tooltip flotante con medidas precisas en el centro */}
-            {activeIndex !== null && (
-              <div style={pieTooltipCenter}>
-                <span style={tooltipLabel}>{dataMetodos[activeIndex].name}</span>
-                <span style={tooltipValue}>
-                  ${dataMetodos[activeIndex].value.toLocaleString(undefined, { minimumFractionDigits: 2 })}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* REFERENCIAS / LEYENDA DEL DIAGRAMA */}
-          <div style={legendListStyle}>
-            {dataMetodos.map((metodo, index) => {
-              const pct = ((metodo.value / totalGrafica) * 100).toFixed(1);
-              const isSelected = activeIndex === index;
-
-              return (
-                <div 
-                  key={index}
-                  style={{
-                    ...legendItemStyle,
-                    backgroundColor: isSelected ? "#f8fafc" : "transparent",
-                    borderLeft: `4px solid ${isSelected ? metodo.color : "transparent"}`
-                  }}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onMouseLeave={() => setActiveIndex(null)}
-                >
-                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                    <div style={{ ...colorDot, backgroundColor: metodo.color }} />
-                    <span style={legendNameText}>{metodo.name}</span>
-                  </div>
-                  <div style={legendValues}>
-                    <span style={legendPercentText}>{pct}%</span>
-                    <span style={legendSubAmt}>${metodo.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-        </div>
-      </div>
-    </section>
-  );
+  const cards = [
+    { title: "Ingresos del periodo", value: estadisticas ? money(estadisticas.ingresos) : "—", icon: FaChartLine, accent: "#3b82f6", note: "Ingresos del periodo" },
+    { title: "Ventas realizadas", value: estadisticas ? number(estadisticas.ventas) : "—", icon: FaShoppingBag, accent: "#64748b", note: "Compras confirmadas" },
+    { title: "Unidades vendidas", value: estadisticas ? number(estadisticas.unidades) : "—", icon: FaBoxes, accent: "#10b981", note: "Unidades en ventas" },
+    { title: "Ticket promedio", value: estadisticas ? money(estadisticas.ticket_promedio) : "—", icon: FaReceipt, accent: "#f59e0b", note: "Promedio por compra" }
+  ];
+  const topMax = Math.max(1, ...top.map(p => toNumber(orden === "ingresos" ? p.ingresos : p.unidades_vendidas)));
+  // La API ventas-diarias original devuelve {fecha,total}. Solo se puede filtrar
+  // por método en la gráfica si Laravel también devuelve metodo_pago por fila.
+  // Evitamos inventar ingresos diarios por método a partir de totales mensuales.
+  const hayDetallePorMetodo = diarias.some(d => d.metodo_pago !== undefined && d.metodo_pago !== null);
+  const filasGrafica = useMemo(() => {
+    if (metodoSeleccionado === "todos") {
+      const agrupado = new Map();
+      diarias.forEach(d => {
+        if (!d.fecha) return;
+        agrupado.set(d.fecha, (agrupado.get(d.fecha) || 0) + toNumber(d.total));
+      });
+      return [...agrupado].map(([fecha, total]) => ({ fecha, total }));
+    }
+    if (!hayDetallePorMetodo) return [];
+    const agrupado = new Map();
+    diarias.filter(d => String(d.metodo_pago || "").trim().toLowerCase() === metodoSeleccionado)
+      .forEach(d => {
+        if (!d.fecha) return;
+        agrupado.set(d.fecha, (agrupado.get(d.fecha) || 0) + toNumber(d.total));
+      });
+    return [...agrupado].map(([fecha, total]) => ({ fecha, total }));
+  }, [diarias, metodoSeleccionado, hayDetallePorMetodo]);
+  const importeMetodo = metodoSeleccionado === "todos"
+    ? toNumber(resumen.total)
+    : toNumber(resumen[metodoSeleccionado]);
+  const nombreMetodo = metodoSeleccionado === "todos"
+    ? "Todos los métodos"
+    : methods.find(m => m.key === metodoSeleccionado)?.label || metodoSeleccionado;
+  return <section className="ip-dashboard">
+    <style>{`
+      .ip-dashboard{--ink:#112344;--muted:#72839c;--line:#e7edf5;box-sizing:border-box;width:100%;min-width:0;min-height:100vh;background:#f7f9fd;padding:clamp(16px,2.5vw,32px);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink)}
+      .ip-dashboard *{box-sizing:border-box}
+      .ip-content{max-width:1380px;margin:0 auto;min-width:0}
+      .ip-head{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+      
+.ip-head h1 {
+  font-size: clamp(22px, 2vw, 27px);
+  font-weight: 800;
+  margin: 0;
+  letter-spacing: -0.7px;
+  color: #0e2a5a;
 }
 
-// --- SISTEMA DE ARQUITECTURA VISUAL ---
-const containerStyle = { backgroundColor: "#f8fafc", minHeight: "100vh", padding: "40px", fontFamily: "'Inter', sans-serif" };
-const headerStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "35px" };
-const titleStyle = { color: "#0f172a", fontSize: "24px", fontWeight: "800", margin: 0 };
-const subtitleStyle = { color: "#64748b", fontSize: "14px", margin: "4px 0 0 0" };
+      .ip-sub{color:var(--muted);font-size:13px;margin:5px 0 0}
+      .ip-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+      .ip-select,.ip-export{min-height:39px;padding:9px 13px;border-radius:10px;font-size:12px;font-weight:650}
+      .ip-select{background:white;border:1px solid var(--line);color:var(--ink);max-width:100%;cursor:pointer}
+      .ip-export{background:#10264f;color:white;border:1px solid #10264f;display:flex;align-items:center;gap:8px;cursor:pointer}
+      .ip-export:hover{background:#193b74}
+      .ip-export:disabled{opacity:.5;cursor:not-allowed}
+      .ip-alert{background:#fff7ed;color:#9a3412;border:1px solid #fed7aa;border-radius:10px;padding:10px 14px;font-size:12px;margin-bottom:14px}
+      .ip-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+      .ip-card{background:white;border:1px solid var(--line);border-radius:16px;min-width:0;box-shadow:0 3px 16px rgba(15,35,70,.025)}
+      .ip-metric{padding:17px 18px;min-height:120px}
+      .ip-metric-top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#60728e;font-size:10px;font-weight:800;letter-spacing:.45px;text-transform:uppercase}
+      .ip-icon{display:grid;place-items:center;width:31px;height:31px;border-radius:9px;flex-shrink:0}
+      .ip-number{font-size:clamp(19px,1.8vw,25px);font-weight:800;letter-spacing:-.7px;margin:8px 0 3px;overflow-wrap:anywhere}
+      .ip-note{font-size:11px;color:#94a3b8}
+      .ip-panel{padding:20px 22px}
+      .ip-panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+      .ip-panel-title{font-size:13px;letter-spacing:.45px;font-weight:800;margin:0;color:#273d60}
+      .ip-hint{font-size:11px;color:var(--muted)}
+      .ip-chart{width:100%;height:225px;min-width:0}
+      .ip-chart svg{width:100%;height:100%;display:block}
+      .ip-one-point{font-size:11px;color:#64748b;text-align:center;margin-top:-6px}
+      .ip-empty{min-height:190px;display:flex;align-items:center;justify-content:center;color:#71839c;text-align:center;font-size:13px}
+      .ip-lower{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:stretch}
+      .ip-lower>.ip-card{height:100%;min-height:325px}.ip-table-wrap{overflow-x:auto}
+      .ip-table{width:100%;border-collapse:collapse;font-size:12px}
+      .ip-table th{text-align:left;padding:11px 8px;color:#8b9bb1;font-size:10px;letter-spacing:.3px}
+      .ip-table td{padding:13px 8px;border-top:1px solid #f0f3f8;vertical-align:middle}
+      .ip-table th:last-child,.ip-table td:last-child{text-align:right}
+      .ip-table th:nth-child(2),.ip-table td:nth-child(2){text-align:center}
+      .ip-product-name{font-weight:700;max-width:250px}
+      .ip-rank{color:#94a3b8;margin-right:8px}
+      .ip-bar-track{height:4px;border-radius:4px;background:#edf2fa;margin-top:8px;overflow:hidden}
+      .ip-bar{height:100%;background:#3b82f6;border-radius:4px}
+      .ip-pay-layout{display:grid;grid-template-columns:minmax(120px,170px) minmax(0,1fr);gap:20px;align-items:center;min-height:230px}
+      .ip-donut{max-width:170px;width:100%;margin:auto}
+      .ip-donut svg{display:block;width:100%}
+      .ip-method-list{min-width:0}
+      .ip-method{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #f0f3f8;font-size:12px}
+      .ip-method:last-child{border-bottom:0}
+      .ip-method-name{display:flex;align-items:center;gap:8px;white-space:nowrap}
+      .ip-method-name i{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+      .ip-method-right{text-align:right;display:flex;flex-direction:column;gap:3px}
+      .ip-method-right small{font-size:10px;color:#94a3b8}
+      .ip-chart-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+      .ip-chart-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12px;color:#64748b;margin:0 0 8px}
+      .ip-chart-summary strong{color:#10264f;font-size:17px}
+      .ip-info{line-height:1.7;padding:24px;min-height:170px;display:block;text-align:center}
+      .ip-info code{font-size:11px;background:#eff4fa;border-radius:4px;padding:2px 4px}
+      .ip-qr-note{font-size:11px;color:#71839c;display:flex;align-items:center;gap:8px;margin:7px 0 0}
+      .ip-explainer{margin-top:16px;background:#edf5ff;border:1px solid #dceafe;border-radius:14px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;font-size:12px;color:#29466b}
+      .ip-explainer p{margin:5px 0 0;line-height:1.5}
+      .ip-help-button{border:1px solid #c8daf2;background:#fff;border-radius:9px;color:#244b80;font-weight:700;padding:9px 12px;cursor:pointer}
+      .ip-example{flex-basis:100%;border-top:1px solid #dceafe;padding-top:9px}
+      .ip-footer{font-size:11px;color:#94a3b8;margin-top:15px}
+      .ip-extra-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:stretch}
+      .ip-extra-grid>.ip-card{min-width:0}
+      .ip-extra-grid .ip-table td:nth-child(2),.ip-extra-grid .ip-table th:nth-child(2){text-align:left}
+      .ip-status{display:inline-block;padding:5px 9px;border-radius:20px;background:#edf5ff;color:#244b80;font-size:11px;font-weight:700}
+      .ip-extra-summary{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+      .ip-extra-chip{background:#f4f7fb;border:1px solid #e7edf5;padding:9px 12px;border-radius:10px;font-size:12px}
+      @media(max-width:900px){.ip-extra-grid{grid-template-columns:1fr}}
+      @media(max-width:1100px){.ip-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ip-pay-layout{grid-template-columns:1fr}.ip-donut{max-width:130px}.ip-lower{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:760px){.ip-dashboard{padding:16px}.ip-lower{grid-template-columns:1fr}.ip-panel{padding:16px}.ip-chart{height:215px}.ip-pay-layout{grid-template-columns:130px minmax(0,1fr)}}
+      @media(max-width:480px){.ip-metrics{gap:9px}.ip-metric{padding:13px;min-height:116px}.ip-number{font-size:18px}.ip-metric-top{font-size:9px}.ip-pay-layout{grid-template-columns:1fr}.ip-donut{max-width:150px}.ip-actions{width:100%}.ip-actions>*{flex:1}.ip-export{justify-content:center}}
+    `}</style>
+    <div className="ip-content">
+      <header className="ip-head">
+        <div>
+          <h1>Panel de Control</h1>
+          <p className="ip-sub">Indicadores y rendimiento de tu negocio · ImpulsaPay</p>
+        </div>
+        <div className="ip-actions">
+          <select className="ip-select" aria-label="Filtrar por mes" value={mes} onChange={e => setMes(e.target.value)}>
+            {months.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+          </select>
+          <button className="ip-export" onClick={exportar} disabled={loading || topLoading || !!error || !!topError || !estadisticas}>
+            <FaFileDownload /> Exportar Excel
+          </button>
+        </div>
+      </header>
+      {error && <div className="ip-alert" role="alert"><FaExclamationCircle /> {error}</div>}
+      {topError && <div className="ip-alert" role="alert">{topError}</div>}
+      {exportError && <div className="ip-alert" role="alert">{exportError}</div>}
+      <div className="ip-metrics">
+        {cards.map(c => <div className="ip-card ip-metric" key={c.title}>
+          <div className="ip-metric-top"><span>{c.title}</span><span className="ip-icon" style={{ color: c.accent, background: `${c.accent}12` }}><c.icon /></span></div>
+          <div className="ip-number">{loading ? "Cargando…" : c.value}</div>
+          <div className="ip-note">{c.note}</div>
+        </div>)}
+      </div>
+      <section className="ip-card ip-panel">
+        <div className="ip-panel-head">
+          <h2 className="ip-panel-title">Evolución de ingresos</h2>
+          <div className="ip-chart-actions">
+            <span className="ip-hint">Por día</span>
+            <select className="ip-select" aria-label="Filtrar ingresos por método de pago"
+              value={metodoSeleccionado} onChange={e => setMetodoSeleccionado(e.target.value)}>
+              <option value="todos">Todos los métodos</option>
+              {methods.map(m => <option key={m.key} value={m.key}>{m.label}</option>)}
+            </select>
+          </div>
+        </div>
+        {!loading && <div className="ip-chart-summary">
+          <span>{nombreMetodo}</span>
+          <strong>{money(importeMetodo)}</strong>
+        </div>}
+        {loading ? <div className="ip-empty">Cargando gráfica…</div> :
+          metodoSeleccionado !== "todos" && !hayDetallePorMetodo ?
+            <div className="ip-empty ip-info">El total de {nombreMetodo} se muestra arriba. Para graficar sus ingresos por día,
+              Laravel debe devolver el campo <code>metodo_pago</code> en el endpoint <code>ventas-diarias</code>.
+              No se muestran datos inventados.</div>
+            : <LineChart rows={filasGrafica} />}
+      </section>
+      <div className="ip-lower">
+        <section className="ip-card ip-panel">
+          <div className="ip-panel-head">
+            <h2 className="ip-panel-title">Top 5 de productos</h2>
+            <select className="ip-select" aria-label="Ordenar productos" value={orden} onChange={e => setOrden(e.target.value)}>
+              <option value="unidades">Más vendidos</option>
+              <option value="ingresos">Más ingresos</option>
+            </select>
+          </div>
+          {topLoading ? <div className="ip-empty">Cargando productos…</div> : top.length === 0 ?
+            <div className="ip-empty">No hay productos vendidos en este periodo.</div> :
+            <div className="ip-table-wrap"><table className="ip-table">
+              <thead><tr><th>PRODUCTO</th><th>UNIDADES</th><th>INGRESOS</th></tr></thead>
+              <tbody>{top.map((p, i) => <tr key={p.id ?? i}>
+                <td><div className="ip-product-name"><span className="ip-rank">{i + 1}.</span>{p.nombre}</div>
+                  <div className="ip-bar-track"><div className="ip-bar" style={{ width: `${100 * toNumber(orden === "ingresos" ? p.ingresos : p.unidades_vendidas) / topMax}%` }} /></div></td>
+                <td>{number(p.unidades_vendidas)}</td><td>{money(p.ingresos)}</td>
+              </tr>)}</tbody>
+            </table></div>}
+        </section>
+        <section className="ip-card ip-panel">
+          <div className="ip-panel-head"><h2 className="ip-panel-title">Métodos de pago</h2>
+            <span className="ip-hint">Por método</span></div>
+          {loading ? <div className="ip-empty">Cargando pagos…</div> : <Donut summary={resumen} />}
+        </section>
+      </div>
+      <div className="ip-extra-grid">
+        <section className="ip-card ip-panel">
+          <div className="ip-panel-head"><h2 className="ip-panel-title">Últimas transacciones</h2><span className="ip-hint">Movimientos recientes</span></div>
+          {extraLoading ? <div className="ip-empty">Cargando transacciones…</div> : !ultimasTransacciones.length ?
+            <div className="ip-empty">No hay transacciones para mostrar.</div> :
+            <div className="ip-table-wrap"><table className="ip-table">
+              <thead><tr><th>FECHA</th><th>CONCEPTO</th><th>MÉTODO</th><th>ESTADO</th><th>MONTO</th></tr></thead>
+              <tbody>{ultimasTransacciones.slice(0, 5).map((t, i) => <tr key={t.id ?? i}>
+                <td>{String(t.fecha ?? t.fecha_movimiento ?? t.created_at ?? "—").slice(0, 16)}</td>
+                <td>{t.concepto ?? t.descripcion ?? t.producto ?? "Venta"}</td>
+                <td>{t.metodo_pago ?? t.metodo ?? "—"}</td>
+                <td><span className="ip-status">{String(t.estado ?? t.status ?? "—")}</span></td>
+                <td>{money(t.monto ?? t.total ?? t.importe)}</td>
+              </tr>)}</tbody>
+            </table></div>}
+        </section>
+        <section className="ip-card ip-panel">
+          <div className="ip-panel-head"><h2 className="ip-panel-title">Alertas de inventario</h2><span className="ip-hint">Productos por revisar</span></div>
+          <div className="ip-extra-summary">
+            <span className="ip-extra-chip">Agotados: <strong>{number(alertasInventario.agotados)}</strong></span>
+            <span className="ip-extra-chip">Stock bajo: <strong>{number(alertasInventario.stock_bajo)}</strong></span>
+          </div>
+          {extraLoading ? <div className="ip-empty">Cargando inventario…</div> : !alertasInventario.productos.length ?
+            <div className="ip-empty">No hay alertas de productos para mostrar.</div> :
+            <div className="ip-table-wrap"><table className="ip-table">
+              <thead><tr><th>PRODUCTO</th><th>EXISTENCIAS</th><th>VER</th></tr></thead>
+              <tbody>
+                {alertasInventario.productos.slice(0, 6).map((p, i) => (
+                  <tr key={p.id ?? i}>
+                    <td
+                      onClick={() => navigate("/Negocio/Productos")}
+                      style={{ cursor: "pointer", fontWeight: "600" }}
+                    >
+                      {p.nombre ?? p.name ?? "Producto"}
+                    </td>
 
-const selectStyle = { padding: "10px 14px", borderRadius: "10px", border: "1px solid #e2e8f0", fontSize: "13px", fontWeight: "600", color: "#0f172a", outline: "none", cursor: "pointer", backgroundColor: "#fff" };
-const btnExportStyle = { display: "flex", alignItems: "center", gap: "10px", background: "#0f172a", color: "white", border: "none", padding: "11px 18px", borderRadius: "10px", cursor: "pointer", fontWeight: "700", fontSize: "13px" };
+                    <td>
+                      {p.stock ?? p.existencias ?? p.cantidad ?? p.unidades ?? "—"}
+                    </td>
 
-// SOLUCIÓN AL ACOMODO APRETADO: Rejilla adaptativa con ancho mínimo controlado (Evita encimamientos)
-const metricsRowStyle = { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "16px", marginBottom: "35px" };
-const metricCardStyle = { background: "white", padding: "20px 18px", borderRadius: "16px", border: "1px solid #e2e8f0", display: "flex", flexDirection: "column", justifyContent: "space-between" };
-const metricHeader = { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" };
-const metricLabelStyle = { fontSize: "11px", color: "#64748b", fontWeight: "700", textTransform: "uppercase", letterSpacing: "0.5px" };
-const metricValueStyle = { fontSize: "20px", fontWeight: "800", color: "#0f172a", margin: 0, whiteSpace: "nowrap" };
-
-const mainGridStyle = { display: "grid", gridTemplateColumns: "1.5fr 1.2fr", gap: "30px" };
-const cardStyle = { background: "white", padding: "30px", borderRadius: "20px", border: "1px solid #e2e8f0", boxShadow: "0 4px 20px -2px rgba(0,0,0,0.01)" };
-const cardTitleStyle = { margin: "0 0 25px 0", fontSize: "13px", color: "#475569", fontWeight: "800", textTransform: 'uppercase', letterSpacing: '1px' };
-
-const tableStyle = { width: "100%", borderCollapse: "collapse" };
-const thRowStyle = { borderBottom: "2px solid #f1f5f9" };
-const thStyle = { padding: "12px 10px", textAlign: "left", color: "#94a3b8", fontSize: "11px", fontWeight: "800" };
-const trStyle = { borderBottom: "1px solid #f1f5f9" };
-const tdStyle = { padding: "16px 10px", fontSize: "14px", color: "#334155" };
-const nameText = { ...tdStyle, fontWeight: "600", color: "#0f172a", display: "flex", alignItems: "center" };
-
-// ESTILOS DE LA NUEVA GRÁFICA DE PASTEL (PIE CHART)
-const pieContainerStyle = { position: "relative", width: "180px", height: "180px", margin: "0 auto 30px auto" };
-const pieTooltipCenter = { position: "absolute", top: "50%", left: "50%", transform: "translate(-50%, -50%)", background: "rgba(15, 23, 42, 0.95)", color: "white", padding: "8px 12px", borderRadius: "8px", display: "flex", flexDirection: "column", alignItems: "center", boxShadow: "0 10px 15px -3px rgba(0,0,0,0.3)", pointerEvents: "none", zIndex: 10 };
-const tooltipLabel = { fontSize: "10px", fontWeight: "700", textTransform: "uppercase", opacity: 0.8, letterSpacing: "0.5px" };
-const tooltipValue = { fontSize: "12px", fontWeight: "800", marginTop: "2px", whiteSpace: "nowrap" };
-
-const legendListStyle = { display: "flex", flexDirection: "column", gap: "6px" };
-const legendItemStyle = { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", borderRadius: "10px", transition: "all 0.2s ease", cursor: "pointer" };
-const colorDot = { width: "10px", height: "10px", borderRadius: "50%" };
-const legendNameText = { fontSize: "13px", fontWeight: "600", color: "#334155" };
-const legendValues = { display: "flex", flexDirection: "column", textAlign: "right" };
-const legendPercentText = { fontSize: "13px", fontWeight: "800", color: "#0f172a" };
-const legendSubAmt = { fontSize: "11px", color: "#94a3b8", fontWeight: "500", marginTop: "1px" };
+                    <td>
+                      <button
+                        type="button"
+                        className="ip-status"
+                        onClick={() => navigate("/Negocio/Productos")}
+                        style={{
+                          cursor: "pointer",
+                          border: "none",
+                          fontFamily: "inherit"
+                        }}
+                      >
+                        {p.estado ?? p.status ?? "Revisar"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table></div>}
+        </section>
+      </div>
+      {extraError && <div className="ip-alert" role="alert">{extraError}</div>}
+    </div>
+  </section>;
+}
