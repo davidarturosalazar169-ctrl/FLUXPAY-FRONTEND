@@ -169,11 +169,54 @@ export default function HistorialNegocio() {
 }
 
 // --- ESTILOS "CLEAN" (IGUAL A PRODUCTOS) ---
-const containerStyle = { padding: "40px", background: "#f8fafc", minHeight: "100vh", fontFamily: "'Inter', sans-serif" };
-const headerStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "25px" };
-const titleStyle = { margin: 0, color: "#0f172a", fontSize: "24px", fontWeight: "700", letterSpacing: "-0.02em" };
-const subtitleStyle = { margin: "4px 0 0 0", color: "#64748b", fontSize: "14px" };
-const btnExportarStyle = { background: "#0f172a", color: "white", padding: "10px 18px", borderRadius: "10px", border: "none", cursor: "pointer", fontWeight: "600", fontSize: "13px", display: "flex", alignItems: "center", gap: "8px", transition: "all 0.2s" };
+
+const containerStyle = {
+  padding: "28px",
+  background: "#f4f7fb",
+  minHeight: "100vh",
+  width: "100%",
+  boxSizing: "border-box",
+  fontFamily: "Arial, Helvetica, sans-serif"
+};
+
+const headerStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: "16px",
+  marginBottom: "22px",
+  flexWrap: "wrap"
+};
+
+const titleStyle = {
+  margin: 0,
+  color: "#0e2a5a",
+  fontSize: "26px",
+  fontWeight: "800",
+  lineHeight: "1.2",
+  letterSpacing: "-0.4px"
+};
+
+const subtitleStyle = {
+  margin: "5px 0 0",
+  color: "#7184a3",
+  fontSize: "12px",
+  fontWeight: "400"
+};
+
+const btnExportarStyle = {
+  background: "#0e2a5a",
+  color: "#ffffff",
+  padding: "10px 16px",
+  borderRadius: "9px",
+  border: "none",
+  cursor: "pointer",
+  fontWeight: "600",
+  fontSize: "12px",
+  display: "flex",
+  alignItems: "center",
+  gap: "8px"
+};
 
 const tableCardStyle = { background: "white", borderRadius: "16px", border: "1px solid #e2e8f0", overflow: "hidden", boxShadow: "0 1px 3px rgba(0,0,0,0.02)" };
 const barraFiltrosStyle = { padding: "16px 24px", borderBottom: "1px solid #f1f5f9", display: "flex", justifyContent: "space-between", alignItems: "center", background: "#ffffff" };

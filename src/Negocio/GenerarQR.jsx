@@ -5,8 +5,8 @@ import {
 } from 'react-icons/fa';
 
 const GenerarQR = () => {
-  const [colorPrimario, setColorPrimario] = useState('#4f46e5');
-  const [colorSecundario, setColorSecundario] = useState('#ec4899');
+  const [colorPrimario, setColorPrimario] = useState('#0e2a5a');
+  const [colorSecundario, setColorSecundario] = useState('#3b82f6');
   const [tamanoQR, setTamanoQR] = useState(250);
   const [bordeadoQR, setBordeadoQR] = useState(24);
   const [tamanoLogo, setTamanoLogo] = useState(60);
@@ -99,14 +99,18 @@ const GenerarQR = () => {
   };
 
   return (
-    <div style={styles.layout}>
+    <div className="ip-generar-qr" style={styles.layout}>
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;600;700;800&family=Poppins:wght@400;600;700;800&family=Roboto:wght@400;500;700&display=swap');
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+        .ip-generar-qr, .ip-generar-qr * { box-sizing: border-box; }
+        .ip-generar-qr h1, .ip-generar-qr h2, .ip-generar-qr p { margin-top: 0; }
         
+        .qr-logo-circle svg image { clip-path: circle(48% at 50% 50%); }
+        .qr-logo-rounded svg image { clip-path: inset(0 round 12px); }
+        .qr-logo-square svg image { clip-path: none; }
         .input-styled:focus {
-          border-color: #4f46e5 !important;
-          box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+          border-color: #3b82f6 !important;
+          box-shadow: 0 0 0 4px rgba(14, 42, 90, 0.1);
           background: #ffffff !important;
         }
 
@@ -131,25 +135,34 @@ const GenerarQR = () => {
         }
 
         @keyframes pulse-dot {
-          0% { transform: scale(0.95); boxShadow: 0 0 0 0 rgba(79, 70, 229, 0.7); }
-          70% { transform: scale(1); boxShadow: 0 0 0 6px rgba(79, 70, 229, 0); }
-          100% { transform: scale(0.95); boxShadow: 0 0 0 0 rgba(79, 70, 229, 0); }
+          0% { transform: scale(0.95); boxShadow: 0 0 0 0 rgba(14, 42, 90, 0.7); }
+          70% { transform: scale(1); boxShadow: 0 0 0 6px rgba(14, 42, 90, 0); }
+          100% { transform: scale(0.95); boxShadow: 0 0 0 0 rgba(14, 42, 90, 0); }
         }
 
         .pulse-badge {
           display: inline-block;
           width: 8px;
           height: 8px;
-          background-color: #4f46e5;
+          background-color: #0e2a5a;
           border-radius: 50%;
           animation: pulse-dot 2s infinite;
         }
 
+        @media (max-width: 850px) {
+          .ip-generar-qr .qr-main { flex-direction: column; }
+          .ip-generar-qr .qr-main > section { width: 100%; max-width: none; }
+        }
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
       `}</style>
 
-      <main style={styles.mainContainer}>
+      <header style={styles.pageHeader}>
+        <h1 style={styles.pageTitle}>Generador de Códigos QR</h1>
+        <p style={styles.pageSubtitle}>Personaliza y comparte códigos QR para tu negocio.</p>
+      </header>
+
+      <main className="qr-main" style={styles.mainContainer}>
         {/* PANEL IZQUIERDO */}
         <section style={styles.panelLeft}>
           <div style={styles.cardInternal}>
@@ -157,7 +170,7 @@ const GenerarQR = () => {
             <div style={styles.sectionBox}>
               <div style={styles.sectionHeader}>
                 <span style={styles.sectionTitle}>
-                  <span style={styles.iconBox}><FaQrcode size={12} color="#4f46e5"/></span> 
+                  <span style={styles.iconBox}><FaQrcode size={12} color="#0e2a5a"/></span> 
                   Datos de la Tienda
                 </span>
               </div>
@@ -175,7 +188,7 @@ const GenerarQR = () => {
               <div style={styles.controlGroup}>
                 <label style={styles.label}>ADJUNTAR LOGOTIPO</label>
                 <label style={styles.uploadBtn}>
-                  <FaUpload color="#4f46e5" size={14} /> Cargar imagen (PNG / JPG)
+                  <FaUpload color="#0e2a5a" size={14} /> Cargar imagen (PNG / JPG)
                   <input type="file" hidden onChange={handleImageUpload} />
                 </label>
               </div>
@@ -193,10 +206,10 @@ const GenerarQR = () => {
             <div style={{ ...styles.sectionBox, marginTop: '16px' }}>
               <div style={styles.sectionHeader}>
                 <span style={styles.sectionTitle}>
-                  <span style={styles.iconBox}><FaLink size={12} color="#4f46e5"/></span> 
+                  <span style={styles.iconBox}><FaLink size={12} color="#0e2a5a"/></span> 
                   Enlace de Pago / Destino
                 </span>
-                <span style={{ fontSize: '11px', color: '#4f46e5', fontWeight: '800', background: '#e0e7ff', padding: '4px 10px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                <span style={{ fontSize: '11px', color: '#0e2a5a', fontWeight: '800', background: '#eaf2ff', padding: '4px 10px', borderRadius: '20px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                   <FaCheckCircle size={10} /> Activo
                 </span>
               </div>
@@ -210,7 +223,7 @@ const GenerarQR = () => {
             <div style={{ ...styles.sectionBox, marginTop: '16px', borderBottom: 'none' }}>
               <div style={styles.sectionHeader}>
                 <span style={styles.sectionTitle}>
-                  <span style={styles.iconBox}><FaSlidersH size={12} color="#4f46e5"/></span> 
+                  <span style={styles.iconBox}><FaSlidersH size={12} color="#0e2a5a"/></span> 
                   Personalización Visual y Tipografía
                 </span>
               </div>
@@ -245,7 +258,7 @@ const GenerarQR = () => {
               <div style={styles.controlGroup}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <label style={styles.label}>TAMAÑO QR</label>
-                  <span style={{ fontSize: '11px', fontWeight: '700', color: '#4f46e5' }}>{tamanoQR}px</span>
+                  <span style={{ fontSize: '11px', fontWeight: '700', color: '#0e2a5a' }}>{tamanoQR}px</span>
                 </div>
                 <input type="range" min="180" max="300" value={tamanoQR} onChange={(e) => setTamanoQR(Number(e.target.value))} style={styles.rangeInput} />
               </div>
@@ -253,7 +266,7 @@ const GenerarQR = () => {
               <div style={styles.controlGroup}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <label style={styles.label}>BORDEADO</label>
-                  <span style={{ fontSize: '11px', fontWeight: '700', color: '#4f46e5' }}>{bordeadoQR}px</span>
+                  <span style={{ fontSize: '11px', fontWeight: '700', color: '#0e2a5a' }}>{bordeadoQR}px</span>
                 </div>
                 <input type="range" min="0" max="40" value={bordeadoQR} onChange={(e) => setBordeadoQR(Number(e.target.value))} style={styles.rangeInput} />
               </div>
@@ -261,7 +274,7 @@ const GenerarQR = () => {
               <div style={styles.controlGroup}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <label style={styles.label}>TAMAÑO LOGO CENTRAL</label>
-                  <span style={{ fontSize: '11px', fontWeight: '700', color: '#4f46e5' }}>{tamanoLogo}px</span>
+                  <span style={{ fontSize: '11px', fontWeight: '700', color: '#0e2a5a' }}>{tamanoLogo}px</span>
                 </div>
                 <input type="range" min="35" max="85" value={tamanoLogo} onChange={(e) => setTamanoLogo(Number(e.target.value))} style={styles.rangeInput} />
               </div>
@@ -276,10 +289,10 @@ const GenerarQR = () => {
           <div style={styles.decorativeBanner}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <div style={styles.decorativeIconBox}>
-                <FaShieldAlt size={16} color="#4f46e5" />
+                <FaShieldAlt size={16} color="#0e2a5a" />
               </div>
               <div>
-                <span style={{ fontSize: '12px', fontWeight: '800', color: '#4f46e5', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <span style={{ fontSize: '12px', fontWeight: '800', color: '#0e2a5a', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   SISTEMA DE PAGO CERTIFICADO <span className="pulse-badge"></span>
                 </span>
                 <span style={{ fontSize: '10px', color: '#64748b', fontWeight: '600' }}>
@@ -287,46 +300,35 @@ const GenerarQR = () => {
                 </span>
               </div>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#e0e7ff', padding: '6px 10px', borderRadius: '10px' }}>
-              <FaWifi size={12} color="#4f46e5" />
-              <span style={{ fontSize: '10px', fontWeight: '700', color: '#4f46e5' }}>En Línea</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: '#eaf2ff', padding: '6px 10px', borderRadius: '10px' }}>
+              <FaWifi size={12} color="#0e2a5a" />
+              <span style={{ fontSize: '10px', fontWeight: '700', color: '#0e2a5a' }}>En Línea</span>
             </div>
           </div>
 
           <div style={styles.qrPoster}>
-            <div style={{ background: '#fce7f3', color: '#db2777', padding: '6px 16px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-block', marginBottom: '14px', fontFamily: tipoFuente, border: '1px solid #fbcfe8' }}>
+            <div style={styles.posterTopAccent} />
+            <div style={styles.posterEyebrow}><FaQrcode size={12} /> TU CÓDIGO DE COBRO PERSONALIZADO</div>
+            <div style={{ background: '#eaf2ff', color: '#0e2a5a', padding: '6px 16px', borderRadius: '20px', fontSize: '11px', fontWeight: '800', display: 'inline-block', marginBottom: '14px', fontFamily: tipoFuente, border: '1px solid #c8daf2' }}>
               🛍️ Tienda de Ropa y Accesorios
             </div>
 
             <h2 style={{ ...styles.promoText, color: colorPrimario, fontFamily: tipoFuente }}>{negocio}</h2>
             
-            <div ref={qrRef} style={{ ...styles.qrWrapper, borderRadius: `${bordeadoQR}px` }}>
-              <QRCodeSVG 
+            <div ref={qrRef} className={formaImagen === "50%" ? "qr-logo-circle" : formaImagen === "12px" ? "qr-logo-rounded" : "qr-logo-square"} style={{ ...styles.qrWrapper, borderRadius: `${bordeadoQR}px` }}>
+              <QRCodeSVG
                 value={enlaceCompleto}
-                size={tamanoQR} 
+                size={tamanoQR}
                 level="H"
                 fgColor={colorPrimario}
-                imageSettings={{ 
-                  src: imagenNegocio, 
-                  height: tamanoLogo, 
-                  width: tamanoLogo, 
-                  excavate: true 
+                bgColor="#ffffff"
+                imageSettings={{
+                  src: imagenNegocio,
+                  height: Math.min(tamanoLogo, 52),
+                  width: Math.min(tamanoLogo, 52),
+                  excavate: true
                 }}
               />
-              <div style={{
-                position: 'absolute',
-                top: '50%',
-                left: '50%',
-                transform: 'translate(-50%, -50%)',
-                width: `${tamanoLogo}px`,
-                height: `${tamanoLogo}px`,
-                borderRadius: formaImagen,
-                overflow: 'hidden',
-                pointerEvents: 'none',
-                boxShadow: '0 0 0 4px white, 0 4px 10px rgba(0,0,0,0.15)'
-              }}>
-                <img src={imagenNegocio} alt="Logo QR" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              </div>
             </div>
 
             <p style={{ ...styles.slongan, color: colorSecundario, fontFamily: tipoFuente }}>{mensaje}</p>
@@ -359,12 +361,30 @@ const GenerarQR = () => {
 };
 
 const styles = {
+  pageHeader: {
+    width: '100%',
+    maxWidth: '1400px',
+    margin: '0 auto 22px'
+  },
+  pageTitle: {
+    margin: 0,
+    color: '#0e2a5a',
+    fontSize: 'clamp(22px, 2vw, 27px)',
+    fontWeight: 800,
+    letterSpacing: '-0.7px',
+    lineHeight: 1.2
+  },
+  pageSubtitle: {
+    margin: '5px 0 0',
+    color: '#72839c',
+    fontSize: '13px'
+  },
   layout: { 
     minHeight: '100vh', 
     width: '100%', 
-    fontFamily: "'Plus Jakarta Sans', sans-serif", 
-    background: '#f1f5f9', 
-    padding: '24px 20px 40px 20px' 
+    fontFamily: 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif', 
+    background: '#f7f9fd', 
+    padding: 'clamp(16px, 2.5vw, 32px)' 
   },
 
   mainContainer: { 
@@ -411,7 +431,7 @@ const styles = {
   sectionTitle: { 
     fontSize: '13px', 
     fontWeight: '800', 
-    color: '#4f46e5', 
+    color: '#0e2a5a', 
     display: 'flex', 
     alignItems: 'center', 
     gap: '8px',
@@ -419,7 +439,7 @@ const styles = {
   },
 
   iconBox: {
-    background: '#e0e7ff',
+    background: '#eaf2ff',
     padding: '6px',
     borderRadius: '8px',
     display: 'flex',
@@ -451,7 +471,7 @@ const styles = {
   },
 
   decorativeIconBox: {
-    background: '#e0e7ff',
+    background: '#eaf2ff',
     padding: '10px',
     borderRadius: '12px',
     display: 'flex',
@@ -459,14 +479,25 @@ const styles = {
     justifyContent: 'center'
   },
 
+  posterTopAccent: {
+    position: 'absolute', top: 0, left: 0, right: 0,
+    height: '6px', background: 'linear-gradient(90deg, #0e2a5a, #3b82f6, #8abaff)'
+  },
+  posterEyebrow: {
+    display: 'flex', alignItems: 'center', gap: '7px',
+    fontSize: '10px', fontWeight: 800, letterSpacing: '1.1px',
+    color: '#5275a8', marginBottom: '15px'
+  },
   qrPoster: { 
-    background: '#ffffff', 
-    padding: '32px 24px', 
+    background: 'linear-gradient(180deg, #f1f6ff 0%, #ffffff 28%, #ffffff 100%)', 
+    padding: '38px 24px 28px', 
     borderRadius: '24px', 
-    boxShadow: '0 20px 40px -10px rgba(79, 70, 229, 0.08)', 
+    boxShadow: '0 14px 38px rgba(14, 42, 90, 0.09)', 
     width: '100%', 
     textAlign: 'center', 
-    border: '1px solid #e2e8f0', 
+    border: '1px solid #d9e6f7', 
+    position: 'relative',
+    overflow: 'hidden',
     flex: 1, 
     display: 'flex', 
     flexDirection: 'column', 
@@ -512,7 +543,7 @@ const styles = {
 
   rangeInput: { 
     width: '100%', 
-    accentColor: '#4f46e5', 
+    accentColor: '#3b82f6', 
     cursor: 'pointer', 
     height: '6px' 
   },
@@ -530,7 +561,7 @@ const styles = {
     alignItems: 'center', 
     justifyContent: 'center', 
     gap: '8px', 
-    color: '#4f46e5',
+    color: '#0e2a5a',
     transition: 'all 0.2s'
   },
 
@@ -542,7 +573,7 @@ const styles = {
     position: 'relative', 
     transition: 'all 0.2s', 
     margin: '10px 0',
-    boxShadow: '0 8px 20px rgba(0,0,0,0.04)'
+    boxShadow: '0 10px 28px rgba(14,42,90,0.12)'
   },
 
   promoText: { 

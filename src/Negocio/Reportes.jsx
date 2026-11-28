@@ -202,12 +202,49 @@ const Reportes = () => {
 };
 
 // --- SISTEMA DE DISEÑO UNIFICADO (FLUXPAY CLEAN) ---
-const containerStyle = { padding: "40px", background: "#f8fafc", minHeight: "100vh", fontFamily: "'Inter', sans-serif" };
-const headerStyle = { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "30px" };
-const titleStyle = { margin: 0, color: "#0f172a", fontSize: "24px", fontWeight: "700" };
-const subtitleStyle = { margin: "4px 0 0 0", color: "#64748b", fontSize: "14px" };
 
-const cardStyle = { background: "white", padding: "30px", borderRadius: "16px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.02)" };
+const containerStyle = {
+  padding: "28px",
+  background: "#f4f7fb",
+  minHeight: "100vh",
+  width: "100%",
+  boxSizing: "border-box",
+  fontFamily: "Arial, Helvetica, sans-serif"
+};
+
+const headerStyle = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+  gap: "16px",
+  marginBottom: "22px",
+  flexWrap: "wrap"
+};
+
+const titleStyle = {
+  margin: 0,
+  color: "#0e2a5a",
+  fontSize: "26px",
+  fontWeight: "800",
+  lineHeight: "1.2",
+  letterSpacing: "-0.4px"
+};
+
+const subtitleStyle = {
+  margin: "5px 0 0",
+  color: "#7184a3",
+  fontSize: "12px",
+  fontWeight: "400"
+};
+
+
+const cardStyle = {
+  background: "#ffffff",
+  padding: "20px",
+  borderRadius: "14px",
+  border: "1px solid #e2e8f0",
+  boxShadow: "0 1px 3px rgba(0,0,0,0.02)"
+};
 
 const inputGroup = { marginBottom: "20px" };
 const labelStyle = { display: 'block', fontSize: '12px', fontWeight: '600', color: '#475569', marginBottom: '8px' };
@@ -218,7 +255,22 @@ const textareaStyle = { width: '100%', padding: '12px', borderRadius: '10px', bo
 
 const selectStyle = { width: '100%', padding: '11px', borderRadius: '10px', border: '1px solid #e2e8f0', backgroundColor: 'white', fontSize: '14px', fontWeight: '500', color: '#1e293b', outline: 'none' };
 
-const btnSaveStyle = { width: '100%', padding: '14px', background: '#0f172a', color: 'white', border: 'none', borderRadius: '12px', cursor: 'pointer', fontWeight: '600', fontSize: '14px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '10px' };
+
+const btnSaveStyle = {
+  width: "100%",
+  padding: "11px 16px",
+  background: "#0e2a5a",
+  color: "#ffffff",
+  border: "none",
+  borderRadius: "9px",
+  cursor: "pointer",
+  fontWeight: "600",
+  fontSize: "12px",
+  display: "flex",
+  justifyContent: "center",
+  alignItems: "center",
+  gap: "8px"
+};
 
 const searchStyle = { padding: '10px 15px 10px 40px', borderRadius: '10px', border: '1px solid #e2e8f0', fontSize: '13px', width: '220px', outline: 'none' };
 

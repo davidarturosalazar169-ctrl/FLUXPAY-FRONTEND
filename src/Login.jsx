@@ -17,7 +17,7 @@ export default function Login() {
     console.log("📡 Endpoint login:", `${API_URL}/login`);
 
     try {
-      const res = await fetch(`${API_URL}/login`, {        
+      const res = await fetch(`${API_URL}/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
