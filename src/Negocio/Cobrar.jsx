@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import Swal from "sweetalert2";
@@ -28,6 +29,12 @@ const FluxPaySystem = () => {
 
   const API_URL = import.meta.env.VITE_API_URL;
 
+  // SUSCRIPCIÓN Y PLAN
+  const [planActual, setPlanActual] = useState("");
+  const [cargandoPlan, setCargandoPlan] = useState(true);
+
+  const esPremium = planActual === "premium";
+
   const [linkDePagoCliente, setLinkDePagoCliente] = useState("");
   const [cargandoQr, setCargandoQr] = useState(false);
   const [idTicketCreado, setIdTicketCreado] = useState(null);
@@ -51,7 +58,6 @@ const FluxPaySystem = () => {
   const [puntosACanjear, setPuntosACanjear] = useState("100");
   const [descuentoPuntos, setDescuentoPuntos] = useState(0);
 
-  // Ahora identifica el método al que se le aplica comisión:
   // false = ninguno, "qr" = QR, "oxxo" = OXXO.
   const [aplicarComisiones, setAplicarComisiones] = useState(false);
 
@@ -72,6 +78,7 @@ const FluxPaySystem = () => {
   const [clienteEditando, setClienteEditando] = useState(null);
   const [cargandoClientes, setCargandoClientes] = useState(false);
   const [busquedaCliente, setBusquedaCliente] = useState("");
+  const [movimientoOxxoId, setMovimientoOxxoId] = useState(null);
 
   const getAuthHeader = () => ({
     headers: {
@@ -79,6 +86,35 @@ const FluxPaySystem = () => {
       "Content-Type": "application/json",
     },
   });
+
+  // CONSULTAR SUSCRIPCIÓN
+  const cargarSuscripcion = async () => {
+    try {
+      const respuesta = await axios.get(
+        `${API_URL}/negocio/suscripcion`,
+        getAuthHeader()
+      );
+
+      console.log("RESPUESTA COMPLETA DE SUSCRIPCIÓN:", respuesta.data);
+
+      const nombrePlan = (
+        respuesta.data.suscripcion?.nombre || ""
+      ).toLowerCase().trim();
+
+      console.log("PLAN RECIBIDO:", nombrePlan);
+
+      setPlanActual(nombrePlan);
+    } catch (error) {
+      console.error(
+        "ERROR CONSULTANDO SUSCRIPCIÓN:",
+        error.response?.data || error
+      );
+
+      setPlanActual("");
+    } finally {
+      setCargandoPlan(false);
+    }
+  };
 
   const mostrarAlerta = (titulo, texto, icono = "info") => {
     return Swal.fire({
@@ -90,8 +126,40 @@ const FluxPaySystem = () => {
     });
   };
 
-  // Consultar configuración de puntos del negocio
+  // VERIFICAR ACCESO A FUNCIONES PREMIUM
+  const verificarAccesoPremium = async () => {
+    if (cargandoPlan) {
+      await mostrarAlerta(
+        "Verificando suscripción",
+        "Espera un momento mientras verificamos tu plan.",
+        "info"
+      );
+
+      return false;
+    }
+
+    if (!esPremium) {
+      await Swal.fire({
+        title: "Función exclusiva Premium",
+        html: `
+          <p>Esta función está disponible únicamente en el plan <strong>Premium</strong>.</p>
+          <p>Actualiza tu suscripción para desbloquear esta herramienta.</p>
+        `,
+        icon: "warning",
+        confirmButtonColor: "#0e2a5a",
+        confirmButtonText: "Entendido",
+      });
+
+      return false;
+    }
+
+    return true;
+  };
+
+  // CONSULTAR CONFIGURACIÓN DE PUNTOS
   const cargarConfiguracionPuntos = async () => {
+    if (!(await verificarAccesoPremium())) return;
+
     setCargandoConfiguracionPuntos(true);
 
     try {
@@ -131,8 +199,10 @@ const FluxPaySystem = () => {
     }
   };
 
-  // Guardar configuración de puntos del negocio
+  // GUARDAR CONFIGURACIÓN DE PUNTOS
   const guardarConfiguracionPuntos = async () => {
+    if (!(await verificarAccesoPremium())) return;
+
     const puntosPorCompra = Number(
       configuracionPuntos.puntos_por_compra
     );
@@ -211,6 +281,7 @@ const FluxPaySystem = () => {
     }
   };
 
+  // CARGAR CLIENTES
   const cargarClientes = async () => {
     setCargandoClientes(true);
 
@@ -254,7 +325,10 @@ const FluxPaySystem = () => {
     setClienteSeleccionado(null);
   };
 
+  // ACUMULAR PUNTOS: EXCLUSIVO PREMIUM
   const procesarPuntosCliente = async () => {
+    if (!(await verificarAccesoPremium())) return;
+
     console.log("INICIO DE PROCESAMIENTO DE PUNTOS");
 
     if (!clienteSeleccionado) {
@@ -315,7 +389,10 @@ const FluxPaySystem = () => {
     }
   };
 
+  // CANJEAR PUNTOS: EXCLUSIVO PREMIUM
   const canjearPuntosCliente = async () => {
+    if (!(await verificarAccesoPremium())) return;
+
     if (!clienteSeleccionado) {
       mostrarAlerta(
         "Selecciona un cliente",
@@ -498,7 +575,7 @@ const FluxPaySystem = () => {
     subtotal - descuentoPuntos
   );
 
-  // Comisión QR: 2% + 3.6% + $3 MXN.
+  // COMISIÓN QR: 2% + 3.6% + $3 MXN.
   const comisionQrPorcentaje =
     aplicarComisiones === "qr" && subtotal > 0
       ? subtotal * 0.02 + subtotal * 0.036
@@ -509,7 +586,7 @@ const FluxPaySystem = () => {
       ? 3
       : 0;
 
-  // Comisión OXXO: 4% + $3 MXN.
+  // COMISIÓN OXXO: 4% + $3 MXN.
   const comisionOxxoPorcentaje =
     aplicarComisiones === "oxxo" && subtotal > 0
       ? subtotal * 0.04
@@ -536,7 +613,7 @@ const FluxPaySystem = () => {
   const cambio =
     montoNumerico > 0 ? montoNumerico - total : 0;
 
-  // Se conserva la lógica original del QR.
+  // SE CONSERVA LA LÓGICA ORIGINAL DEL QR.
   const handleSeleccionarMetodoQR = async () => {
     if (selectedProducts.length === 0) {
       mostrarAlerta(
@@ -547,7 +624,6 @@ const FluxPaySystem = () => {
       return;
     }
 
-    // Calculamos el total QR antes de enviar la solicitud.
     const totalQR = Number(
       (
         totalAntesComisiones +
@@ -619,7 +695,10 @@ const FluxPaySystem = () => {
     }
   };
 
+  // OXXO: EXCLUSIVO PREMIUM
   const handlePagoOxxo = async () => {
+    if (!(await verificarAccesoPremium())) return;
+
     if (selectedProducts.length === 0) {
       mostrarAlerta(
         "Carrito vacío",
@@ -652,7 +731,7 @@ const FluxPaySystem = () => {
       return;
     }
 
-    // Comisión OXXO: 4% + $3 MXN.
+    // COMISIÓN OXXO: 4% + $3 MXN.
     const totalOxxo = Number(
       (
         totalAntesComisiones +
@@ -667,17 +746,34 @@ const FluxPaySystem = () => {
     setReferenciaOxxo("");
     setMetodo("oxxo");
 
+    const datosOxxo = {
+      total: totalOxxo,
+      subtotal: subtotal,
+      comision: Number(
+        (totalOxxo - totalAntesComisiones).toFixed(2)
+      ),
+      email: resultado.value,
+      productos: selectedProducts.map((p) => ({
+        idproducto: p.id,
+        cantidad: p.cant,
+      })),
+    };
+
+    console.log(
+      "JSON ENVIADO PARA GENERAR PAGO OXXO:",
+      JSON.stringify(datosOxxo, null, 2)
+    );
+
     try {
       const respuesta = await axios.post(
         `${API_URL}/crear-pago-oxxo`,
-        {
-          total: totalOxxo,
-          email: resultado.value,
-        }
+        datosOxxo,
+        getAuthHeader()
       );
 
       setFichaOxxo(respuesta.data.ficha || "");
       setReferenciaOxxo(respuesta.data.referencia || "");
+      setMovimientoOxxoId(respuesta.data.movimiento_id);
     } catch (error) {
       console.error("ERROR GENERANDO FICHA OXXO:", error);
       console.error("RESPUESTA DEL BACKEND:", error.response?.data);
@@ -696,8 +792,10 @@ const FluxPaySystem = () => {
     }
   };
 
+  // CARGA INICIAL
   useEffect(() => {
     cargarProductos();
+    cargarSuscripcion();
   }, []);
 
   const cargarProductos = async () => {
@@ -712,7 +810,11 @@ const FluxPaySystem = () => {
       const productosConvertidos = respuesta.data.map((p) => ({
         ...p,
         precio: Number(p.precio),
+        stock: Number(p.inventario?.stock ?? 0),
+        stock_minimo: Number(p.inventario?.stock_minimo ?? 0),
       }));
+
+      console.log("PRODUCTOS CON INVENTARIO:", productosConvertidos);
 
       setProductos(productosConvertidos);
     } catch (error) {
@@ -765,8 +867,31 @@ const FluxPaySystem = () => {
   };
 
   const addProduct = (p) => {
+    const stockDisponible = Number(p.stock ?? 0);
+
+    if (stockDisponible <= 0) {
+      mostrarAlerta(
+        "Producto agotado",
+        `No hay existencias disponibles de ${p.nombre}.`,
+        "warning"
+      );
+      return;
+    }
+
     setSelectedProducts((prev) => {
       const exists = prev.find((x) => x.id === p.id);
+
+      const cantidadActual = exists ? Number(exists.cant) : 0;
+
+      if (cantidadActual + 1 > stockDisponible) {
+        mostrarAlerta(
+          "Stock insuficiente",
+          `Solamente tienes ${stockDisponible} unidades disponibles de ${p.nombre}.`,
+          "warning"
+        );
+
+        return prev;
+      }
 
       if (exists) {
         return prev.map((x) =>
@@ -785,15 +910,19 @@ const FluxPaySystem = () => {
       prev.filter((p) => p.id !== id)
     );
 
+  // FINALIZAR VENTA
   const finalizarVenta = async () => {
-    await procesarPuntosCliente();
+    if (esPremium) {
+      await procesarPuntosCliente();
+    }
 
-    // Guardamos el total del método antes de quitar la comisión del resumen.
     setVentaFinalizada({
       productos: [...selectedProducts],
       total,
       subtotal,
-      comision: Number((total - totalAntesComisiones).toFixed(2)),
+      comision: Number(
+        (total - totalAntesComisiones).toFixed(2)
+      ),
       metodo,
       fecha: new Date().toLocaleString(),
     });
@@ -1015,7 +1144,11 @@ const FluxPaySystem = () => {
               <div
                 key={p.id}
                 onClick={() => addProduct(p)}
-                style={styles.cardProduct}
+                style={{
+                  ...styles.cardProduct,
+                  opacity: p.stock <= 0 ? 0.6 : 1,
+                  cursor: p.stock <= 0 ? "not-allowed" : "pointer",
+                }}
               >
                 <strong style={styles.productTitle}>
                   {p.nombre}
@@ -1023,6 +1156,24 @@ const FluxPaySystem = () => {
 
                 <p style={styles.priceTag}>
                   ${p.precio.toFixed(2)}
+                </p>
+
+                <p
+                  style={{
+                    margin: "5px 0 0",
+                    fontSize: "12px",
+                    fontWeight: "bold",
+                    color:
+                      p.stock <= 0
+                        ? "#dc2626"
+                        : p.stock <= p.stock_minimo
+                        ? "#d97706"
+                        : "#16a34a",
+                  }}
+                >
+                  {p.stock <= 0
+                    ? "Agotado"
+                    : `Stock: ${p.stock} unidades`}
                 </p>
               </div>
             ))}
@@ -1067,21 +1218,28 @@ const FluxPaySystem = () => {
               <span>${total.toFixed(2)}</span>
             </div>
 
-            <button
-              type="button"
-              style={styles.btnSeleccionarCliente}
-              onClick={abrirListadoClientes}
-            >
-              {clienteSeleccionado
-                ? `CLIENTE: ${clienteSeleccionado.nombreCliente}`
-                : "CLIENTE: NINGUNO"}
-            </button>
+<button
+  type="button"
+  style={styles.btnSeleccionarCliente}
+  onClick={async () => {
+    if (!(await verificarAccesoPremium())) return;
 
+    abrirListadoClientes();
+  }}
+>
+  {clienteSeleccionado
+    ? `CLIENTE: ${clienteSeleccionado.nombreCliente}`
+    : "CLIENTE: NINGUNO"}
+</button>
+            {/* CONFIGURACIÓN DE PUNTOS: VISIBLE PARA TODOS */}
             <button
               type="button"
               style={styles.btnCobrar}
               onClick={async () => {
+                if (!(await verificarAccesoPremium())) return;
+
                 await cargarConfiguracionPuntos();
+
                 setMostrarConfiguracionPuntos(true);
               }}
               disabled={cargandoConfiguracionPuntos}
@@ -1091,6 +1249,7 @@ const FluxPaySystem = () => {
                 : "CONFIGURAR PUNTOS"}
             </button>
 
+            {/* CLIENTE DISPONIBLE PARA TODOS LOS PLANES */}
             {clienteSeleccionado && (
               <div
                 style={{
@@ -1098,64 +1257,60 @@ const FluxPaySystem = () => {
                   marginTop: "10px",
                 }}
               >
-                <p style={styles.puntosCliente}>
-                  Puntos disponibles:{" "}
-                  {clienteSeleccionado.puntos ?? 0}
-                </p>
-
-                <div style={{ marginTop: "12px" }}>
-                  <label
-                    htmlFor="puntosACanjear"
-                    style={{
-                      display: "block",
-                      marginBottom: "8px",
-                      fontWeight: "600",
-                      color: "#334155",
-                      textAlign: "left",
-                    }}
-                  >
-                    Puntos que deseas canjear
-                  </label>
-
-                  <input
-                    id="puntosACanjear"
-                    type="number"
-                    min={configuracionPuntos.puntos_para_canjear}
-                    step={configuracionPuntos.puntos_para_canjear}
-                    value={puntosACanjear}
-                    onChange={(e) =>
-                      setPuntosACanjear(e.target.value)
-                    }
-                    style={styles.buscarCliente}
-                  />
-
-                  <p style={styles.textoDescuento}>
-                    Descuento: $
-                    {(
-                      (Number(puntosACanjear) /
-                        Number(configuracionPuntos.puntos_para_canjear || 1)) *
-                      Number(configuracionPuntos.cantidad_de_pesos || 0)
-                    ).toFixed(2)}
-                    {" "}MXN
+                {/* FUNCIONES DE PUNTOS: VISIBLES PARA TODOS */}
+                <>
+                  <p style={styles.puntosCliente}>
+                    Puntos disponibles:{" "}
+                    {clienteSeleccionado.puntos ?? 0}
                   </p>
 
-                  <button
-                    type="button"
-                    style={styles.btnCobrar}
-                    disabled={
-                      Number(puntosACanjear) <
-                        Number(configuracionPuntos.puntos_para_canjear || 1) ||
-                      Number(puntosACanjear) %
-                        Number(configuracionPuntos.puntos_para_canjear || 1) !== 0 ||
-                      Number(puntosACanjear) >
-                        Number(clienteSeleccionado.puntos ?? 0)
-                    }
-                    onClick={canjearPuntosCliente}
-                  >
-                    CANJEAR PUNTOS
-                  </button>
-                </div>
+                  <div style={{ marginTop: "12px" }}>
+                    <label
+                      htmlFor="puntosACanjear"
+                      style={{
+                        display: "block",
+                        marginBottom: "8px",
+                        fontWeight: "600",
+                        color: "#334155",
+                        textAlign: "left",
+                      }}
+                    >
+                      Puntos que deseas canjear
+                    </label>
 
+                    <input
+                      id="puntosACanjear"
+                      type="number"
+                      min={configuracionPuntos.puntos_para_canjear}
+                      step={configuracionPuntos.puntos_para_canjear}
+                      value={puntosACanjear}
+                      onChange={(e) =>
+                        setPuntosACanjear(e.target.value)
+                      }
+                      style={styles.buscarCliente}
+                    />
+
+                    <p style={styles.textoDescuento}>
+                      Descuento: $
+                      {(
+                        (Number(puntosACanjear) /
+                          Number(configuracionPuntos.puntos_para_canjear || 1)) *
+                        Number(configuracionPuntos.cantidad_de_pesos || 0)
+                      ).toFixed(2)}
+                      {" "}MXN
+                    </p>
+
+                    <button
+                      type="button"
+                      style={styles.btnCobrar}
+                      onClick={canjearPuntosCliente}
+                    >
+                      CANJEAR PUNTOS
+                    </button>
+                  </div>
+                </>
+
+                {/* QUITAR CLIENTE: DISPONIBLE PARA TODOS */}
                 <button
                   type="button"
                   style={styles.btnQuitarCliente}
@@ -1250,6 +1405,7 @@ const FluxPaySystem = () => {
                     <p>Efectivo</p>
                   </div>
 
+                  {/* OXXO: VISIBLE PARA TODOS, VALIDACIÓN AL TOCAR */}
                   <div
                     style={styles.methodCard}
                     onClick={handlePagoOxxo}
@@ -1353,7 +1509,8 @@ const FluxPaySystem = () => {
                   />
                 )}
 
-                {metodo === "oxxo" && (
+                {/* FICHA OXXO: SOLO SE ACCEDE DESPUÉS DE VALIDAR PREMIUM */}
+                {metodo === "oxxo" && esPremium && (
                   <div style={styles.centeredColumn}>
                     {cargandoOxxo ? (
                       <p>Generando ficha OXXO...</p>
@@ -1405,6 +1562,60 @@ const FluxPaySystem = () => {
                         >
                           VER FICHA OXXO
                         </button>
+
+                        <button
+                          type="button"
+                          style={styles.btnFinalize}
+                          onClick={async () => {
+                            try {
+                              const datosCompletado = {
+                                movimiento_id: movimientoOxxoId,
+                                accion: "completar_pago_oxxo",
+                                status: 1,
+                              };
+
+                              console.log(
+                                "JSON ENVIADO PARA COMPLETAR OXXO:",
+                                JSON.stringify(datosCompletado, null, 2)
+                              );
+
+                              const respuesta = await axios.post(
+                                `${API_URL}/oxxo/${movimientoOxxoId}/completar`,
+                                {},
+                                getAuthHeader()
+                              );
+
+                              console.log(
+                                "RESPUESTA DEL BACKEND OXXO:",
+                                respuesta.data
+                              );
+
+                              await mostrarAlerta(
+                                "Pago completado",
+                                respuesta.data.mensaje ||
+                                  "El pago OXXO se completó correctamente.",
+                                "success"
+                              );
+
+                              await cargarProductos();
+                              await finalizarVenta();
+                            } catch (error) {
+                              console.error(
+                                "ERROR COMPLETANDO OXXO:",
+                                error.response?.data || error
+                              );
+
+                              mostrarAlerta(
+                                "Error",
+                                error.response?.data?.message ||
+                                  "No se pudo completar el pago.",
+                                "error"
+                              );
+                            }
+                          }}
+                        >
+                          <FaCheckCircle /> COMPLETADO
+                        </button>
                       </>
                     ) : (
                       <p>No se recibió una ficha de Stripe.</p>
@@ -1452,138 +1663,140 @@ const FluxPaySystem = () => {
         </div>
       )}
 
-      {/* MODAL DE CONFIGURACIÓN DE PUNTOS */}
-      {mostrarConfiguracionPuntos && (
-        <div
-          style={styles.overlay}
-          onClick={() => setMostrarConfiguracionPuntos(false)}
-        >
+      {/* MODAL DE CONFIGURACIÓN DE PUNTOS: SOLO SE ABRE EN PREMIUM */}
+      {mostrarConfiguracionPuntos &&
+        !cargandoPlan &&
+        esPremium && (
           <div
-            style={styles.modal}
-            onClick={(e) => e.stopPropagation()}
+            style={styles.overlay}
+            onClick={() => setMostrarConfiguracionPuntos(false)}
           >
-            <button
-              type="button"
-              style={styles.closeBtn}
-              onClick={() => setMostrarConfiguracionPuntos(false)}
+            <div
+              style={styles.modal}
+              onClick={(e) => e.stopPropagation()}
             >
-              <FaTimes />
-            </button>
+              <button
+                type="button"
+                style={styles.closeBtn}
+                onClick={() => setMostrarConfiguracionPuntos(false)}
+              >
+                <FaTimes />
+              </button>
 
-            <h2 style={styles.modalTitle}>
-              CONFIGURAR SISTEMA DE PUNTOS
-            </h2>
+              <h2 style={styles.modalTitle}>
+                CONFIGURAR SISTEMA DE PUNTOS
+              </h2>
 
-            <p style={styles.modalDescription}>
-              Define cuántos puntos necesita acumular un cliente
-              para obtener un descuento.
-            </p>
+              <p style={styles.modalDescription}>
+                Define cuántos puntos necesita acumular un cliente
+                para obtener un descuento.
+              </p>
 
-            <label style={styles.etiquetaFormulario}>
-              Puntos que se abonan por cada compra:
-            </label>
+              <label style={styles.etiquetaFormulario}>
+                Puntos que se abonan por cada compra:
+              </label>
 
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={configuracionPuntos.puntos_por_compra}
-              onChange={(e) =>
-                setConfiguracionPuntos({
-                  ...configuracionPuntos,
-                  puntos_por_compra: e.target.value,
-                })
-              }
-              style={styles.buscarCliente}
-              disabled={
-                cargandoConfiguracionPuntos ||
-                guardandoConfiguracionPuntos
-              }
-            />
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={configuracionPuntos.puntos_por_compra}
+                onChange={(e) =>
+                  setConfiguracionPuntos({
+                    ...configuracionPuntos,
+                    puntos_por_compra: e.target.value,
+                  })
+                }
+                style={styles.buscarCliente}
+                disabled={
+                  cargandoConfiguracionPuntos ||
+                  guardandoConfiguracionPuntos
+                }
+              />
 
-            <p style={styles.textoDescuento}>
-              Por cada compra se abonarán{" "}
-              {configuracionPuntos.puntos_por_compra || 0} puntos.
-            </p>
+              <p style={styles.textoDescuento}>
+                Por cada compra se abonarán{" "}
+                {configuracionPuntos.puntos_por_compra || 0} puntos.
+              </p>
 
-            <label style={styles.etiquetaFormulario}>
-              Puntos necesarios para canjear:
-            </label>
+              <label style={styles.etiquetaFormulario}>
+                Puntos necesarios para canjear:
+              </label>
 
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={configuracionPuntos.puntos_para_canjear}
-              onChange={(e) =>
-                setConfiguracionPuntos({
-                  ...configuracionPuntos,
-                  puntos_para_canjear: e.target.value,
-                })
-              }
-              style={styles.buscarCliente}
-              disabled={
-                cargandoConfiguracionPuntos ||
-                guardandoConfiguracionPuntos
-              }
-            />
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={configuracionPuntos.puntos_para_canjear}
+                onChange={(e) =>
+                  setConfiguracionPuntos({
+                    ...configuracionPuntos,
+                    puntos_para_canjear: e.target.value,
+                  })
+                }
+                style={styles.buscarCliente}
+                disabled={
+                  cargandoConfiguracionPuntos ||
+                  guardandoConfiguracionPuntos
+                }
+              />
 
-            <label style={styles.etiquetaFormulario}>
-              Equivalencia en pesos mexicanos:
-            </label>
+              <label style={styles.etiquetaFormulario}>
+                Equivalencia en pesos mexicanos:
+              </label>
 
-            <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={configuracionPuntos.cantidad_de_pesos}
-              onChange={(e) =>
-                setConfiguracionPuntos({
-                  ...configuracionPuntos,
-                  cantidad_de_pesos: e.target.value,
-                })
-              }
-              style={styles.buscarCliente}
-              disabled={
-                cargandoConfiguracionPuntos ||
-                guardandoConfiguracionPuntos
-              }
-            />
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={configuracionPuntos.cantidad_de_pesos}
+                onChange={(e) =>
+                  setConfiguracionPuntos({
+                    ...configuracionPuntos,
+                    cantidad_de_pesos: e.target.value,
+                  })
+                }
+                style={styles.buscarCliente}
+                disabled={
+                  cargandoConfiguracionPuntos ||
+                  guardandoConfiguracionPuntos
+                }
+              />
 
-            <p style={styles.textoDescuento}>
-              Ejemplo: {configuracionPuntos.puntos_para_canjear || 0} puntos
-              equivalen a $
-              {Number(
-                configuracionPuntos.cantidad_de_pesos || 0
-              ).toFixed(2)}
-              {" "}MXN.
-            </p>
+              <p style={styles.textoDescuento}>
+                Ejemplo: {configuracionPuntos.puntos_para_canjear || 0} puntos
+                equivalen a $
+                {Number(
+                  configuracionPuntos.cantidad_de_pesos || 0
+                ).toFixed(2)}
+                {" "}MXN.
+              </p>
 
-            <button
-              type="button"
-              style={styles.btnCobrar}
-              onClick={guardarConfiguracionPuntos}
-              disabled={
-                guardandoConfiguracionPuntos ||
-                cargandoConfiguracionPuntos
-              }
-            >
-              {guardandoConfiguracionPuntos
-                ? "GUARDANDO..."
-                : "GUARDAR CONFIGURACIÓN"}
-            </button>
+              <button
+                type="button"
+                style={styles.btnCobrar}
+                onClick={guardarConfiguracionPuntos}
+                disabled={
+                  guardandoConfiguracionPuntos ||
+                  cargandoConfiguracionPuntos
+                }
+              >
+                {guardandoConfiguracionPuntos
+                  ? "GUARDANDO..."
+                  : "GUARDAR CONFIGURACIÓN"}
+              </button>
 
-            <button
-              type="button"
-              style={styles.btnVolver}
-              onClick={() => setMostrarConfiguracionPuntos(false)}
-              disabled={guardandoConfiguracionPuntos}
-            >
-              CANCELAR
-            </button>
+              <button
+                type="button"
+                style={styles.btnVolver}
+                onClick={() => setMostrarConfiguracionPuntos(false)}
+                disabled={guardandoConfiguracionPuntos}
+              >
+                CANCELAR
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/* MODAL DE LISTADO DE CLIENTES */}
       {mostrarClientes && (
@@ -1659,6 +1872,7 @@ const FluxPaySystem = () => {
                         Teléfono: {cliente.telefono || "No registrado"}
                       </p>
 
+                      {/* PUNTOS VISIBLES PARA TODOS */}
                       <p style={styles.datoCliente}>
                         Puntos: {cliente.puntos ?? 0}
                       </p>

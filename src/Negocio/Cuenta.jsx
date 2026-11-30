@@ -7,7 +7,7 @@ import {
 } from "react-icons/fa";
 import Swal from "sweetalert2";
 
-const API = "http://127.0.0.1:8000/api";
+const API_URL = import.meta.env.VITE_API_URL;
 
 const recuperacionesEnCurso = new Map();
 
@@ -104,8 +104,8 @@ export default function Cuenta() {
           // Se reutiliza la misma petición en React StrictMode para no
           // intentar procesar el mismo Checkout dos veces.
           if (!recuperacionesEnCurso.has(sessionId)) {
-            const solicitud = fetch(`${API}/negocio/suscripcion/recuperar`, {
-              method: "POST",
+const solicitud = fetch(`${API_URL}/negocio/suscripcion/recuperar`, {
+                method: "POST",
               headers: {
                 Authorization: `Bearer ${token}`,
                 Accept: "application/json",
@@ -145,8 +145,8 @@ export default function Cuenta() {
           }
         }
 
-        const respuesta = await fetch(`${API}/negocio/suscripcion`, {
-          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }
+const respuesta = await fetch(`${API_URL}/negocio/suscripcion`, {
+            headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }
         });
         const resultado = await respuesta.json().catch(() => ({}));
         if (!respuesta.ok) {
@@ -193,15 +193,15 @@ export default function Cuenta() {
     try {
       const token = localStorage.getItem("token");
       if (!token) throw new Error("Inicia sesión de nuevo.");
-      const recuperacion = await fetch(`${API}/negocio/suscripcion/recuperar`, {
-        method: "POST",
+const recuperacion = await fetch(`${API_URL}/negocio/suscripcion/recuperar`, {
+          method: "POST",
         headers: { Authorization: `Bearer ${token}`, Accept: "application/json", "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: sessionId })
       });
       const resultado = await recuperacion.json().catch(() => ({}));
       if (!recuperacion.ok) throw new Error(resultado.message || `Error ${recuperacion.status}`);
-      const consulta = await fetch(`${API}/negocio/suscripcion`, {
-        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }
+const consulta = await fetch(`${API_URL}/negocio/suscripcion`, {
+          headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }
       });
       const nuevosDatos = await consulta.json().catch(() => ({}));
       if (!consulta.ok) throw new Error(nuevosDatos.message || "No se pudo actualizar el plan en pantalla.");
@@ -280,8 +280,8 @@ export default function Cuenta() {
       const token = localStorage.getItem("token");
       if (!token) throw new Error("Debes iniciar sesión para contratar un plan.");
 
-      const respuesta = await fetch(`${API}/negocio/suscripcion/checkout`, {
-        method: "POST",
+const respuesta = await fetch(`${API_URL}/negocio/suscripcion/checkout`, {
+          method: "POST",
         headers: {
           Authorization: `Bearer ${token}`,
           Accept: "application/json",
