@@ -95,7 +95,7 @@ function FormularioPagoExterno({ clientSecret, pedidoId }) {
                                 </strong>
                             </div>
                         `,
-                        confirmButtonText: "Volver a Ophelina",
+                        confirmButtonText: "Volver a Ophaline",
                         confirmButtonColor: "#2563eb",
                         allowOutsideClick: false,
                         allowEscapeKey: false,
@@ -261,7 +261,7 @@ export default function PagarPedidoExterno() {
                     <div className="ophelina-brand">
                         <div className="ophelina-brand-icon">O</div>
                         <div>
-                            <strong>Ophelina</strong>
+                            <strong>ImpulsaPay x Ophaline</strong>
                             <span>Pago seguro</span>
                         </div>
                     </div>
