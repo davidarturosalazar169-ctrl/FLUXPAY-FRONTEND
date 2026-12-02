@@ -237,6 +237,9 @@ export default function DashboardAdmin() {
             >
               <FaHome /> Dashboard
             </li>
+                                    <li className="active">
+                          <FaClipboardList /> Historial API KEY
+                        </li>
 
             <li onClick={() => navigate("/admin/negocios")}>
               <FaStore /> Gestión Negocios

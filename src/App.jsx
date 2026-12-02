@@ -44,7 +44,7 @@ import Renderprueba from "./Renderprueba";
 import MetabaseGrafica from "./Metabase/MetabaseGrafica";
 
 import PagarPedidoExterno from "./ApiKey/PagarPedidoExterno";
-
+import HistorialApiKey from "./ApiKey/HistorialApiKey";
 
 function App() {
   return (
@@ -189,6 +189,10 @@ function App() {
        <Route
   path="/pagar-pedido-externo"
   element={<PagarPedidoExterno />}
+/>
+<Route
+  path="/historial-apikey"
+  element={<HistorialApiKey />}
 />
     
       {/* ================= Stripe ================= */}
