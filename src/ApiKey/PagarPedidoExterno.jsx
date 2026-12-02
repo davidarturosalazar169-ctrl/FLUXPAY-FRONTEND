@@ -15,9 +15,11 @@ const stripePromise = loadStripe(
 const API_URL = import.meta.env.VITE_API_URL;
 const OPHELINA_URL = "https://ophelina-front.vercel.app/ophelina";
 
+
 function FormularioPagoExterno({ clientSecret, pedidoId }) {
     const stripe = useStripe();
     const elements = useElements();
+
 
     const [cargando, setCargando] = useState(false);
     const [mensaje, setMensaje] = useState("");
@@ -180,7 +182,8 @@ export default function PagarPedidoExterno() {
     const [clientSecret, setClientSecret] = useState("");
     const [pedidoId, setPedidoId] = useState("");
     const [error, setError] = useState("");
-
+    const [productos, setProductos] = useState([]);
+    const [monto, setMonto] = useState(0);
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const id = params.get("pedido_id");
@@ -207,6 +210,8 @@ export default function PagarPedidoExterno() {
                 }
 
                 setClientSecret(datos.client_secret);
+                setProductos(datos.productos || []);
+setMonto(Number(datos.monto || 0));
             })
             .catch((error) => {
                 setError(error.message);
@@ -295,6 +300,48 @@ export default function PagarPedidoExterno() {
                             <span>✓</span>
                         </div>
                     </div>
+                    <div className="ophelina-products">
+    <h3>Resumen de compra</h3>
+
+    {productos.length > 0 ? (
+        productos.map((producto, index) => (
+            <div
+                className="ophelina-product-item"
+                key={`${producto.referencia}-${index}`}
+            >
+                <div className="ophelina-product-info">
+                    <strong>{producto.nombre}</strong>
+                    <span>
+                        {producto.cantidad} ×{" "}
+                        {Number(producto.precio_unitario).toLocaleString(
+                            "es-MX",
+                            { style: "currency", currency: "MXN" }
+                        )}
+                    </span>
+                </div>
+
+                <strong>
+                    {Number(producto.subtotal).toLocaleString(
+                        "es-MX",
+                        { style: "currency", currency: "MXN" }
+                    )}
+                </strong>
+            </div>
+        ))
+    ) : (
+        <p>No hay productos registrados en este pedido.</p>
+    )}
+
+    <div className="ophelina-total">
+        <strong>Total a pagar</strong>
+        <strong>
+            {monto.toLocaleString("es-MX", {
+                style: "currency",
+                currency: "MXN"
+            })}
+        </strong>
+    </div>
+</div>
 
                     <Elements
                         stripe={stripePromise}
@@ -664,6 +711,53 @@ function EstilosPago() {
                     font-size: 9px;
                 }
             }
-        `}</style>
+                            .ophelina-products {
+                border: 1px solid #e8edf5;
+                border-radius: 13px;
+                padding: 18px;
+                margin-bottom: 26px;
+                background: #fff;
+            }
+
+            .ophelina-products h3 {
+                margin: 0 0 16px;
+                color: #263c59;
+                font-size: 16px;
+            }
+
+            .ophelina-product-item {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+                padding: 12px 0;
+                border-bottom: 1px solid #edf0f5;
+                color: #263c59;
+                font-size: 13px;
+            }
+
+            .ophelina-product-info {
+                display: flex;
+                flex-direction: column;
+                gap: 5px;
+            }
+
+            .ophelina-product-info span {
+                color: #8795a9;
+                font-size: 12px;
+            }
+
+            .ophelina-total {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding-top: 16px;
+                margin-top: 5px;
+                color: #17345c;
+                font-size: 15px;
+            }
+                
+        `
+        }</style>
     );
 }
