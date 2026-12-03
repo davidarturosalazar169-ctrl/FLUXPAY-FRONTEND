@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import Swal from "sweetalert2";
@@ -287,7 +286,7 @@ const FluxPaySystem = () => {
 
     try {
       const respuesta = await axios.get(
-        "http://localhost:8000/api/clientes-negocios",
+        `${API_URL}/clientes-negocios`,
         getAuthHeader()
       );
 
@@ -518,7 +517,7 @@ const FluxPaySystem = () => {
 
     try {
       await axios.delete(
-        `http://localhost:8000/api/clientes-negocios/${cliente.id}`,
+        `${API_URL}/clientes-negocios/${cliente.id}`,
         getAuthHeader()
       );
 
@@ -801,7 +800,7 @@ const FluxPaySystem = () => {
   const cargarProductos = async () => {
     try {
       const respuesta = await axios.get(
-        "http://localhost:8000/api/productos",
+        `${API_URL}/productos`,
         getAuthHeader()
       );
 
@@ -838,7 +837,7 @@ const FluxPaySystem = () => {
       verificadorBaseDatos = setInterval(async () => {
         try {
           // Se conserva el verificador original comentado.
-          // const res = await fetch(`http://localhost:8000/api/verificar-pago/${idTicketCreado}`);
+          // const res = await fetch(`${API_URL}/verificar-pago/${idTicketCreado}`);
           // const data = await res.json();
           // if (data.pagado) {
           //   finalizarVenta();
@@ -1969,7 +1968,7 @@ const FluxPaySystem = () => {
 
                   if (clienteEditando) {
                     const respuesta = await axios.put(
-                      `http://localhost:8000/api/clientes-negocios/${clienteEditando.id}`,
+                      `${API_URL}/clientes-negocios/${clienteEditando.id}`,
                       datosCliente,
                       getAuthHeader()
                     );
@@ -2001,7 +2000,7 @@ const FluxPaySystem = () => {
                     );
                   } else {
                     const respuesta = await axios.post(
-                      "http://localhost:8000/api/clientes-negocios",
+                      `${API_URL}/clientes-negocios`,
                       datosCliente,
                       getAuthHeader()
                     );
